@@ -4,6 +4,7 @@ import path from "path";
 import fs from "fs";
 import { fileURLToPath } from "url";
 import { CANDIDATE_CONFIG, EMPLOYMENT_CONFIG, TAXHOA_CONFIG } from "../data/config.js";
+import { getBrowserExecutablePath } from "../data/browser.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,7 +22,7 @@ const documents = TAXHOA_CONFIG.documents.map((doc) => ({
 async function generateAllPdfs() {
   const browser = await puppeteer.launch({
     headless: true,
-    executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    executablePath: getBrowserExecutablePath(),
     args: ["--no-sandbox", "--disable-setuid-sandbox"],
   });
 
