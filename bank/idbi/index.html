@@ -1,62 +1,63 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Account Statement - Indian Bank</title>
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <style>
-      @page {
-        size: A4 portrait;
-        margin: 0;
-      }
-    </style>
-  </head>
-  <body
-    class="flex flex-col items-center bg-[#e2e4e8] px-5 py-10 font-sans text-[#111] antialiased print:m-0 print:h-full print:w-[210mm] print:bg-transparent print:p-0"
-  >
-    <div id="pages-container"></div>
 
-    <script type="module">
-      import { BANK_CONFIG } from "../../data/config.js";
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Account Statement - Indian Bank</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @page {
+      size: A4 portrait;
+      margin: 0;
+    }
+  </style>
+</head>
 
-      function formatINR(val) {
-        return (
-          "INR " +
-          Number(val).toLocaleString("en-IN", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2,
-          })
-        );
-      }
+<body
+  class="flex flex-col items-center bg-[#e2e4e8] px-5 py-10 font-sans text-[#111] antialiased print:m-0 print:h-full print:w-[210mm] print:bg-transparent print:p-0">
+  <div id="pages-container"></div>
 
-      function renderStatement(data) {
-        const container = document.getElementById("pages-container");
-        container.innerHTML = "";
+  <script type="module">
+    import { BANK_CONFIG } from "../../data/config.js";
 
-        let runningBalance = data.openingBalance;
-        let totalDebits = 0;
-        let totalCredits = 0;
+    function formatINR(val) {
+      return (
+        "INR " +
+        Number(val).toLocaleString("en-IN", {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2,
+        })
+      );
+    }
 
-        const processedTransactions = data.transactions.map((txn) => {
-          totalDebits += txn.debit || 0;
-          totalCredits += txn.credit || 0;
-          runningBalance = runningBalance + (txn.credit || 0) - (txn.debit || 0);
-          return {
-            ...txn,
-            balance: runningBalance,
-          };
-        });
+    function renderStatement(data) {
+      const container = document.getElementById("pages-container");
+      container.innerHTML = "";
 
-        const endingBalance = runningBalance;
-        const page1Txns = processedTransactions.slice(0, data.page1ItemCount || 6);
-        const page2Txns = processedTransactions.slice(data.page1ItemCount || 6);
+      let runningBalance = data.openingBalance;
+      let totalDebits = 0;
+      let totalCredits = 0;
 
-        // Helper to generate transaction rows HTML
-        function generateRowsHTML(txns) {
-          return txns
-            .map(
-              (t) => `
+      const processedTransactions = data.transactions.map((txn) => {
+        totalDebits += txn.debit || 0;
+        totalCredits += txn.credit || 0;
+        runningBalance = runningBalance + (txn.credit || 0) - (txn.debit || 0);
+        return {
+          ...txn,
+          balance: runningBalance,
+        };
+      });
+
+      const endingBalance = runningBalance;
+      const page1Txns = processedTransactions.slice(0, data.page1ItemCount || 6);
+      const page2Txns = processedTransactions.slice(data.page1ItemCount || 6);
+
+      // Helper to generate transaction rows HTML
+      function generateRowsHTML(txns) {
+        return txns
+          .map(
+            (t) => `
           <tr>
             <td class="col-date w-[17%] whitespace-nowrap border-b border-[#888] px-1 py-3.25 align-top text-[11.5px] leading-[1.36] text-[#111]">${t.date}</td>
             <td class="col-details w-[43%] wrap-break-word border-b border-[#888] px-1 py-3.25 align-top text-[11.5px] leading-[1.36] text-[#111]">${t.details.replace(/\n/g, "<br>")}</td>
@@ -65,15 +66,15 @@
             <td class="col-balance w-[14%] whitespace-nowrap border-b border-[#888] px-1 py-3.25 align-top text-right text-[11.5px] leading-[1.36] text-[#111]">${formatINR(t.balance)}</td>
           </tr>
         `,
-            )
-            .join("");
-        }
+          )
+          .join("");
+      }
 
-        // --- PAGE 1 ---
-        const page1 = document.createElement("div");
-        page1.className =
-          "statement-page relative mb-10 flex min-h-280.5 w-full max-w-198.5 flex-col justify-between overflow-hidden bg-white px-12 pb-6 pt-10 shadow-[0_8px_30px_rgba(0,0,0,0.08)] print:m-0 print:h-[296.5mm] print:min-h-[296.5mm] print:max-h-[297mm] print:w-[210mm] print:box-border print:p-[38px_46px_24px_46px] print:shadow-none print:break-after-page";
-        page1.innerHTML = `
+      // --- PAGE 1 ---
+      const page1 = document.createElement("div");
+      page1.className =
+        "statement-page relative mb-10 flex min-h-280.5 w-full max-w-198.5 flex-col justify-between overflow-hidden bg-white px-12 pb-6 pt-10 shadow-[0_8px_30px_rgba(0,0,0,0.08)] print:m-0 print:h-[296.5mm] print:min-h-[296.5mm] print:max-h-[297mm] print:w-[210mm] print:box-border print:p-[38px_46px_24px_46px] print:shadow-none print:break-after-page";
+      page1.innerHTML = `
         <img src="./watermark.jpg" alt="Watermark" class="watermark-page1 pointer-events-none absolute top-1/2 left-1/2 z-1 h-auto w-130 -translate-x-1/2 -translate-y-1/2 opacity-95 print:[print-color-adjust:exact]">
 
         <div class="content-layer relative z-2">
@@ -170,13 +171,13 @@
           <div>1/2</div>
         </div>
       `;
-        container.appendChild(page1);
+      container.appendChild(page1);
 
-        // --- PAGE 2 ---
-        const page2 = document.createElement("div");
-        page2.className =
-          "statement-page relative mb-10 flex min-h-280.5 w-full max-w-198.5 flex-col justify-between overflow-hidden bg-white px-12 pb-6 pt-10 shadow-[0_8px_30px_rgba(0,0,0,0.08)] print:m-0 print:h-[296.5mm] print:min-h-[296.5mm] print:max-h-[297mm] print:w-[210mm] print:box-border print:p-[38px_46px_24px_46px] print:shadow-none print:break-after-auto";
-        page2.innerHTML = `
+      // --- PAGE 2 ---
+      const page2 = document.createElement("div");
+      page2.className =
+        "statement-page relative mb-10 flex min-h-280.5 w-full max-w-198.5 flex-col justify-between overflow-hidden bg-white px-12 pb-6 pt-10 shadow-[0_8px_30px_rgba(0,0,0,0.08)] print:m-0 print:h-[296.5mm] print:min-h-[296.5mm] print:max-h-[297mm] print:w-[210mm] print:box-border print:p-[38px_46px_24px_46px] print:shadow-none print:break-after-auto";
+      page2.innerHTML = `
         <img src="./watermark.jpg" alt="Watermark" class="watermark-page2 pointer-events-none absolute top-[55%] left-1/2 z-1 h-auto w-130 -translate-x-1/2 -translate-y-1/2 opacity-95 print:[print-color-adjust:exact]">
 
         <div class="content-layer relative z-2">
@@ -215,11 +216,12 @@
           <div>2/2</div>
         </div>
       `;
-        container.appendChild(page2);
-      }
+      container.appendChild(page2);
+    }
 
-      // Run render
-      renderStatement(window.BANK_CONFIG || BANK_CONFIG);
-    </script>
-  </body>
+    // Run render
+    renderStatement(window.BANK_CONFIG || BANK_CONFIG);
+  </script>
+</body>
+
 </html>

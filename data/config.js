@@ -5,20 +5,20 @@
  */
 
 export const CANDIDATE_CONFIG = {
-  name: "Kaushlendra Pratap Singh",
-  firstName: "Kaushlendra",
+  name: "Udit Pratap Singh",
+  firstName: "Udit",
   role: "Software Engineer",
   secondaryRole: "Software Engineer",
-  pan: "PKWPS0547H",
-  email: "kpratapsingh380@gmail.com",
-  phone: "7389451139",
+  pan: "DKPPS2550S",
+  email: "uditpratap2550@gmail.com",
+  phone: "9559610539",
   address: {
-    line1: "Bankasiya Shivratana Singh, Bankasiya",
-    city: "Gonda",
+    line1: "Bhagwanpur, Makrand Nagar",
+    city: "Kannauj",
     state: "Uttar Pradesh",
-    pinCode: "271302",
-    formattedInline: "Bankasiya Shivratana Singh, Bankasiya, Gonda, Uttar Pradesh - 271302",
-    bankAddress: "Bankasiya Shivratana Singh,\nBankasiya, Gonda,\nUttar Pradesh - 271302",
+    pinCode: "209725",
+    formattedInline: "Bhagwanpur, Makrand Nagar, Kannauj, Uttar Pradesh - 209725",
+    bankAddress: "Bhagwanpur, Makrand Nagar,\nKannauj,\nUttar Pradesh - 209725",
   },
 };
 
@@ -30,21 +30,21 @@ export const EMPLOYMENT_CONFIG = {
   buyerTaxId: "0000004036244",
   founderName: "Sachin",
   founderTitle: "Founder & CEO",
-  monthlySalaryInr: 92000,
+  monthlySalaryInr: 110000,
   get formattedSalaryInr() {
     return `INR ${this.monthlySalaryInr.toLocaleString("en-IN")}`;
   },
   dates: {
-    offerDate: "June 05, 2025",
-    offerDeadline: "June 07, 2025",
-    joiningDate: "June 09, 2025",
-    relievingDate: "September 30, 2026",
-    issueDate: "September 30, 2026",
+    offerDate: "August 05, 2024",
+    offerDeadline: "August 07, 2024",
+    joiningDate: "August 08, 2024",
+    relievingDate: "November 30, 2026",
+    issueDate: "November 30, 2026",
   },
   metadata: {
-    offerLetterDate: new Date(2025, 5, 5, 14, 30, 0),
-    relievingLetterDate: new Date(2026, 8, 30, 11, 0, 0),
-    experienceLetterDate: new Date(2026, 8, 30, 11, 30, 0),
+    offerLetterDate: new Date(2024, 7, 5, 14, 30, 0),
+    relievingLetterDate: new Date(2026, 10, 30, 11, 0, 0),
+    experienceLetterDate: new Date(2026, 10, 30, 11, 30, 0),
   },
 };
 
@@ -54,18 +54,18 @@ export const BANK_CONFIG = {
       return CANDIDATE_CONFIG.name;
     },
     type: "Savings",
-    number: "8199450523",
+    number: "8144450529",
     get address() {
       return CANDIDATE_CONFIG.address.bankAddress;
     },
-    branch: "Indiranagar Branch",
-    ifsc: "IDIB000I522",
+    branch: "Makrand Nagar",
+    ifsc: "IDIB000M577",
     currency: "INR",
   },
   openingBalance: 144111.5,
-  page1ItemCount: 5,
+  page1ItemCount: 6,
   expectedTxnCount: 16,
-  password: "KAUSHLENDRA85492004",
+  password: "UDIT0529",
   pdfMetadata: {
     creator: "JasperReports Library version 6.21.5-74d586df47b25dbd05bd0957999819196e59934a",
     producer: "OpenPDF 2.0.2",
@@ -137,7 +137,7 @@ export const BANK_CONFIG = {
     {
       date: "21 Sep 2026",
       details:
-        "AIRTEL001/AIRTEL BILL\n/XXXXX51139/airtelpayment\n@icici/UPI/657899201482\n/Paid via SuperMoney",
+        "AIRTEL001/AIRTEL BILL\n/XXXXX10539/airtelpayment\n@icici/UPI/657899201482\n/Paid via SuperMoney",
       debit: 499.0,
       credit: 0,
     },
@@ -152,7 +152,7 @@ export const BANK_CONFIG = {
     {
       date: "30 Sep 2026",
       details:
-        "SBIN0017586/KAUSHLEND\nRA PRATAPSINGH\n/XXXXX51139/7389451139\n@ptsbi/UPI/657904389623\n/Paid via SuperMoney",
+        "SBIN0017586/UDIT\nPRATAP SINGH\n/XXXXX10539/9559610539\n@ptsbi/UPI/657904389623\n/Paid via SuperMoney",
       debit: 50.0,
       credit: 0,
     },
@@ -418,7 +418,7 @@ export const INVOICE_CONFIG = {
     month: 10,
     day: 5,
   },
-  slipCount: 6,
+  slipCount: 3,
 
   getActiveInvoicesSync(count = INVOICE_CONFIG.slipCount) {
     return generateInvoiceSlips({

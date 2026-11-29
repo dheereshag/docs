@@ -36,8 +36,8 @@ Templates use utility-first inline Tailwind CSS classes directly within element 
 
 - [Node.js](https://nodejs.org/) (v20+)
 - [pnpm](https://pnpm.io/) (`>=11.5.1`)
-- Google Chrome (for headless Puppeteer PDF rendering at `/Applications/Google Chrome.app/Contents/MacOS/Google Chrome`)
-- Python 3 with `pypdf` (for PDF password encryption)
+- Google Chrome or Chromium (auto-detected across WSL/Linux at `/snap/bin/chromium` or `/usr/bin/chromium-browser`, macOS, and Windows; override via `PUPPETEER_EXECUTABLE_PATH` or `CHROME_PATH`)
+- Python 3 with `pypdf` for PDF password encryption (`sudo apt install python3-pypdf` in Ubuntu/WSL, or `pip install pypdf`)
 
 ## Installation
 
@@ -76,7 +76,7 @@ export const INVOICE_CONFIG = {
     day: 5,
   },
   // Set to 6 for May–October 2026, or 3 for August–October 2026
-  slipCount: 6,
+  slipCount: 3,
   // ...
 };
 ```
