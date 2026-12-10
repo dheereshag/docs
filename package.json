@@ -1,39 +1,61 @@
 {
   "name": "docs",
   "version": "1.0.0",
-  "description": "",
-  "keywords": [],
-  "license": "ISC",
-  "author": "",
+  "private": true,
   "type": "module",
-  "main": "index.js",
   "scripts": {
-    "lint": "oxlint",
-    "lint:fix": "oxlint --fix",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
-    "build:invoice": "node invoice/convert.js",
-    "build:bank": "node bank/idbi/convert.js",
-    "build:taxhoa": "node taxhoa/convert.js",
-    "build:provisional": "node provisional/convert.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.ts",
+    "db:migrate": "drizzle-kit migrate --config=drizzle.config.ts",
+    "db:push": "drizzle-kit push --config=drizzle.config.ts",
+    "db:seed": "tsx db/seed.ts",
+    "db:studio": "drizzle-kit studio --config=drizzle.config.ts",
+    "build:invoice": "tsx scripts/generate-invoices.ts",
+    "build:bank": "tsx scripts/generate-bank.ts",
+    "build:taxhoa": "tsx scripts/generate-taxhoa.ts"
   },
   "dependencies": {
-    "pdf-lib": "^1.17.1",
-    "puppeteer-core": "^25.11.0"
+    "@base-ui/react": "^1.9.0",
+    "@hookform/resolvers": "^7.0.12",
+    "@hugeicons/core-free-icons": "^4.4.0",
+    "@hugeicons/react": "^1.1.10",
+    "@resvg/resvg-js": "^2.6.2",
+    "better-sqlite3": "^13.2.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
+    "drizzle-orm": "^1.0.0-rc.6",
+    "jspdf": "^4.2.1",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-hook-form": "^7.93.0",
+    "tailwind-merge": "^3.7.3",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
-    "@types/node": "^26.6.2",
-    "oxfmt": "^0.70.0",
-    "oxlint": "^1.85.0",
-    "typescript": "^7.0.2",
-    "vitest": "^5.0.1"
+    "@tailwindcss/turbopack": "4.3.3",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "drizzle-kit": "^1.0.0-rc.6",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "^11.5.1",
-      "onFail": "download"
-    }
-  }
+  "packageManager": "pnpm@12.26.0"
 }

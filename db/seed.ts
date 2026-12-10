@@ -1,0 +1,90 @@
+import { getStudioDb, type StudioDbClient } from "./index";
+import { seedBankDatabase } from "./bank/seed";
+import { bankTransactions, banks } from "./bank/schema";
+import { candidates } from "./candidates/schema";
+import { ensureDefaultCandidate } from "./candidates/seed";
+import { insertInvoiceSeedRows, prepareInvoiceSeedRates } from "./invoice/seed";
+import { invoiceSettings, invoices } from "./invoice/schema";
+import { seedTaxhoaDatabase } from "./taxhoa/seed";
+import { taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
+import { generateInvoiceSlipsDraft } from "@/lib/invoice/format";
+
+export async function seedStudioDatabase(
+  db: StudioDbClient = getStudioDb(),
+  options: { reset?: boolean; fetchFx?: boolean } = {},
+): Promise<{
+  taxhoaSeeded: boolean;
+  invoiceSeeded: boolean;
+  bankSeeded: boolean;
+}> {
+  const { reset = false, fetchFx = true } = options;
+
+  const existingInvoices = db.select().from(invoiceSettings).limit(1).all();
+  let prefetchedDrafts: ReturnType<typeof generateInvoiceSlipsDraft> | undefined;
+  if (existingInvoices.length === 0 || reset) {
+    prefetchedDrafts = generateInvoiceSlipsDraft({
+      count: 6,
+      endYear: 2026,
+      endMonth: 10,
+      dueDay: 5,
+      prefix: "ONTOP",
+      baseInvoiceNumber: 1074823,
+      minStep: 35000,
+      maxStep: 48000,
+      buyer: "Amoeba Global FZ LLC",
+      fallbackExchangeRate: 82.15,
+      seed: "docs-ssot",
+    });
+    await prepareInvoiceSeedRates(prefetchedDrafts, 82.15, fetchFx);
+  }
+
+  return db.transaction((tx) => {
+    if (reset) {
+      tx.delete(taxhoaLetters).run();
+      tx.delete(taxhoaSettings).run();
+      tx.delete(invoices).run();
+      tx.delete(invoiceSettings).run();
+      tx.delete(bankTransactions).run();
+      tx.delete(banks).run();
+      tx.delete(candidates).run();
+    }
+
+    const candidate = ensureDefaultCandidate(tx);
+    const { seeded: taxhoaSeeded } = seedTaxhoaDatabase(tx, {
+      reset: false,
+      candidateId: candidate.id,
+    });
+    const { seeded: invoiceSeeded } = insertInvoiceSeedRows(tx, {
+      reset: false,
+      candidateId: candidate.id,
+      prefetchedDrafts,
+    });
+    const { seeded: bankSeeded } = seedBankDatabase(tx, {
+      reset: false,
+      candidateId: candidate.id,
+    });
+
+    return { taxhoaSeeded, invoiceSeeded, bankSeeded };
+  });
+}
+
+const isDirectExecution =
+  typeof process !== "undefined" &&
+  Array.isArray(process.argv) &&
+  process.argv[1]?.replace(/\\/g, "/").endsWith("db/seed.ts");
+
+if (isDirectExecution) {
+  const reset = process.argv.includes("--reset");
+  const skipFx = process.argv.includes("--offline");
+  seedStudioDatabase(getStudioDb(), { reset, fetchFx: !skipFx })
+    .then((res) => {
+      console.log(
+        `Studio DB ready at data/studio.db (taxhoa=${res.taxhoaSeeded}, invoice=${res.invoiceSeeded}, bank=${res.bankSeeded}).`,
+      );
+      process.exit(0);
+    })
+    .catch((err) => {
+      console.error("Failed to seed studio database:", err);
+      process.exit(1);
+    });
+}

@@ -1,0 +1,240 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { STUDIO_SCHEMA_SQL } from "./test-helpers";
+
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
+
+import {
+  deleteBankAction,
+  deleteBankTransactionAction,
+  upsertBankAction,
+  upsertBankTransactionAction,
+} from "@/app/actions/bank";
+import { deleteCandidateAction, upsertCandidateAction } from "@/app/actions/candidate";
+import { updateInvoiceSettingsAction, updateInvoiceSlipAction } from "@/app/actions/invoice";
+import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
+import { createStudioDatabase } from "@/db";
+import { getAllBanks, getBankBySlug } from "@/db/bank/queries";
+import { getAllCandidates } from "@/db/candidates/queries";
+import { getInvoicesData } from "@/db/invoice/queries";
+import { seedStudioDatabase } from "@/db/seed";
+import { getTaxhoaData } from "@/db/taxhoa/queries";
+
+describe("Server Actions end-to-end against unified SQLite DB", () => {
+  let tmpDir = "";
+
+  beforeAll(async () => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "docs-actions-test-"));
+    process.env.STUDIO_DATABASE_URL = `file:${path.join(tmpDir, "studio.db")}`;
+
+    const init = createStudioDatabase();
+    init.sqlite.exec(STUDIO_SCHEMA_SQL);
+    await seedStudioDatabase(init.db, { fetchFx: false });
+    init.sqlite.close();
+  });
+
+  afterAll(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it("creates, updates, enforces FKs on, and deletes candidates across all modules", async () => {
+    const [primary] = getAllCandidates();
+    expect(primary).toBeDefined();
+
+    // Deleting a candidate referenced by modules must fail cleanly
+    const blockedDelete = await deleteCandidateAction(primary.id);
+    expect(blockedDelete.ok).toBe(false);
+
+    // Updating the shared candidate propagates to TaxHoa, Invoices, and Banks
+    const updatedPrimary = await upsertCandidateAction({
+      ...primary,
+      fullName: "Jane Candidate",
+      firstName: "Jane",
+      monthlyCompensationInr: 120000,
+    });
+    expect(updatedPrimary.ok).toBe(true);
+
+    expect(getTaxhoaData().candidate.fullName).toBe("Jane Candidate");
+    expect(getTaxhoaData().formattedSalaryInr).toBe("INR 1,20,000");
+    expect(getInvoicesData().settings.candidate.fullName).toBe("Jane Candidate");
+    expect(getBankBySlug("idbi")?.candidate.fullName).toBe("Jane Candidate");
+
+    // Creating and deleting an unreferenced candidate succeeds
+    const created = await upsertCandidateAction({
+      fullName: "Temporary Person",
+      firstName: "Temporary",
+      role: "Designer",
+      addressLine1: "42 Park Street",
+      city: "Bengaluru",
+      state: "Karnataka",
+      pinCode: "560001",
+      taxId: "ABCDE9999K",
+      monthlyCompensationInr: 85000,
+    });
+    expect(created.ok).toBe(true);
+    const createdId = created.ok ? created.candidate?.id : undefined;
+    expect(createdId).toBeTypeOf("number");
+
+    if (createdId) {
+      const deleted = await deleteCandidateAction(createdId);
+      expect(deleted).toEqual({ ok: true });
+    }
+  });
+
+  it("validates, creates, updates, and deletes banks and transactions", async () => {
+    const [primary] = getAllCandidates();
+    const invalid = await upsertBankAction({ slug: "BAD SLUG" });
+    expect(invalid.ok).toBe(false);
+
+    const dup = await upsertBankAction({
+      candidateId: primary.id,
+      slug: "idbi",
+      displayName: "Duplicate",
+      footerLabel: "Duplicate",
+      accountType: "Savings",
+      accountNumber: "123",
+      branch: "Main",
+      ifsc: "IDIB0001",
+      currency: "INR",
+      openingBalance: 0,
+      page1ItemCount: 5,
+      expectedTxnCount: 0,
+      password: "",
+      pdfCreator: "Test",
+      pdfProducer: "Test",
+    });
+    expect(dup).toEqual({
+      ok: false,
+      error: 'A bank with slug "idbi" already exists.',
+    });
+
+    const created = await upsertBankAction({
+      candidateId: primary.id,
+      slug: "hdfc",
+      displayName: "HDFC Bank",
+      footerLabel: "HDFC Bank",
+      accountType: "Savings",
+      accountNumber: "50100999",
+      branch: "Koramangala",
+      ifsc: "HDFC0001234",
+      currency: "INR",
+      openingBalance: 5000,
+      page1ItemCount: 8,
+      expectedTxnCount: 0,
+      password: "",
+      pdfCreator: "HDFC",
+      pdfProducer: "jsPDF",
+    });
+    expect(created).toEqual({ ok: true, slug: "hdfc" });
+
+    const hdfc = getBankBySlug("hdfc");
+    expect(hdfc?.candidateId).toBe(primary.id);
+
+    const badTxn = await upsertBankTransactionAction(
+      { bankId: hdfc?.id ?? 0, sortOrder: 1, txnDate: "01 Nov 2026", details: "Test", debit: -10 },
+      "hdfc",
+    );
+    expect(badTxn.ok).toBe(false);
+
+    const goodTxn = await upsertBankTransactionAction(
+      {
+        bankId: hdfc?.id ?? 0,
+        sortOrder: 1,
+        txnDate: "01 Nov 2026",
+        details: "Salary",
+        debit: 0,
+        credit: 1000,
+      },
+      "hdfc",
+    );
+    expect(goodTxn).toEqual({ ok: true });
+
+    const hdfcWithTxn = getBankBySlug("hdfc");
+    expect(hdfcWithTxn?.transactions).toHaveLength(1);
+
+    const delTxn = await deleteBankTransactionAction(hdfcWithTxn?.transactions[0]?.id ?? 0, "hdfc");
+    expect(delTxn).toEqual({ ok: true });
+    expect(getBankBySlug("hdfc")?.transactions).toHaveLength(0);
+
+    const delBank = await deleteBankAction(hdfc?.id ?? 0);
+    expect(delBank).toEqual({ ok: true });
+    expect(getAllBanks().some((b) => b.slug === "hdfc")).toBe(false);
+  });
+
+  it("validates and persists invoice settings, slip regeneration, and FX edits", async () => {
+    const initial = getInvoicesData();
+
+    const invalidStep = await updateInvoiceSettingsAction({
+      ...initial.settings,
+      minStep: 50000,
+      maxStep: 10000,
+    });
+    expect(invalidStep.ok).toBe(false);
+
+    const badFk = await updateInvoiceSettingsAction({
+      ...initial.settings,
+      candidateId: 999999,
+    });
+    expect(badFk.ok).toBe(false);
+
+    const updated = await updateInvoiceSettingsAction(
+      {
+        ...initial.settings,
+        buyerCompany: "Acme Corp",
+        slipCount: 3,
+        lastMonthYear: 2026,
+        lastMonthMonth: 4,
+        lastMonthDay: 31,
+      },
+      true,
+    );
+    expect(updated).toEqual({ ok: true });
+
+    const after = getInvoicesData();
+    expect(after.invoices).toHaveLength(3);
+    expect(after.invoices.map((s) => s.dueDateIso)).toEqual([
+      "2026-02-28",
+      "2026-03-31",
+      "2026-04-30",
+    ]);
+    expect(after.invoices.every((s) => s.buyer === "Acme Corp")).toBe(true);
+
+    const badSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 0 });
+    expect(badSlip.ok).toBe(false);
+
+    const goodSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 85.5 });
+    expect(goodSlip).toEqual({ ok: true });
+    expect(getInvoicesData().invoices[0]?.exchangeRate).toBe(85.5);
+  });
+
+  it("validates and persists TaxHoa settings", async () => {
+    const initial = getTaxhoaData();
+
+    const badEmail = await updateTaxhoaSettingsAction({
+      ...initial,
+      supportEmail: "not-an-email",
+    });
+    expect(badEmail.ok).toBe(false);
+
+    const badFk = await updateTaxhoaSettingsAction({
+      ...initial,
+      candidateId: 999999,
+    });
+    expect(badFk.ok).toBe(false);
+
+    const saved = await updateTaxhoaSettingsAction({
+      ...initial,
+      founderName: "Sachin Sharma",
+      companyShort: "TaxHoa Labs",
+    });
+    expect(saved).toEqual({ ok: true });
+
+    const after = getTaxhoaData();
+    expect(after.founderName).toBe("Sachin Sharma");
+    expect(after.companyShort).toBe("TaxHoa Labs");
+  });
+});

@@ -1,0 +1,28 @@
+import { getTaxhoaData } from "@/db/taxhoa/queries";
+import { toSafeFileSegment } from "@/lib/candidates/format";
+import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
+import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
+import { writePdfToOutput } from "./utils";
+
+export function runGenerateTaxhoa(): void {
+  const taxhoa = getTaxhoaData();
+  const safeName = toSafeFileSegment(taxhoa.candidate.fullName);
+  const assets = loadNodeAssets([
+    "/taxhoa/logo.svg",
+    "/taxhoa/seal.png",
+    "/taxhoa/sign.png",
+    "/taxhoa/candidate-sign.png",
+  ]);
+  const fonts = loadNodeTaxhoaFonts();
+
+  for (const letter of taxhoa.letters) {
+    const doc = buildTaxhoaPdf({ letter, taxhoa, assets, fonts });
+    const fileName = `${letter.pdfFilePrefix}${safeName}.pdf`;
+    const { outputPath, sizeBytes } = writePdfToOutput(doc, `taxhoa/${fileName}`);
+    console.log(`Generated ${fileName} -> ${outputPath} (${(sizeBytes / 1024).toFixed(2)} KB)`);
+  }
+}
+
+if (process.argv[1]?.replace(/\\/g, "/").endsWith("scripts/generate-taxhoa.ts")) {
+  runGenerateTaxhoa();
+}

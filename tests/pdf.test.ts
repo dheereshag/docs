@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { createStudioDatabase } from "@/db";
+import { getAllBanks } from "@/db/bank/queries";
+import { getInvoicesData } from "@/db/invoice/queries";
+import { seedStudioDatabase } from "@/db/seed";
+import { getTaxhoaData } from "@/db/taxhoa/queries";
+import { buildBankStatementPdf } from "@/lib/pdf/bank-statement";
+import { buildInvoicePdf } from "@/lib/pdf/invoice";
+import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
+import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
+import { buildTaxhoaLetterDocument } from "@/lib/taxhoa/letter-content";
+import { STUDIO_SCHEMA_SQL } from "./test-helpers";
+
+describe("jsPDF document builders", () => {
+  it("generates valid PDF bytes across Invoice, Bank, and TaxHoa modules", async () => {
+    const { sqlite, db } = createStudioDatabase(":memory:");
+    sqlite.exec(STUDIO_SCHEMA_SQL);
+    await seedStudioDatabase(db, { fetchFx: false });
+
+    // 1. Invoice PDF
+    const { settings, invoices } = getInvoicesData(db);
+    const invoiceDoc = buildInvoicePdf({
+      settings,
+      slip: invoices[0],
+    });
+    const invoiceText = Buffer.from(invoiceDoc.output("arraybuffer")).toString("latin1");
+    expect(invoiceText.startsWith("%PDF-")).toBe(true);
+
+    // 2. Bank Statement PDFs (encrypted, unencrypted 1-page, and overflow)
+    const banks = getAllBanks(db);
+    const idbi = banks.find((b) => b.slug === "idbi");
+    expect(idbi).toBeDefined();
+    if (idbi) {
+      const bankAssets = loadNodeAssets([idbi.logoPath, idbi.watermarkPath]);
+      const bankDoc = buildBankStatementPdf({ bank: idbi, assets: bankAssets });
+      const bankText = Buffer.from(bankDoc.output("arraybuffer")).toString("latin1");
+      expect(bankText.startsWith("%PDF-")).toBe(true);
+      expect(bankText).toContain("/Encrypt");
+      expect(bankDoc.getNumberOfPages()).toBeGreaterThanOrEqual(2);
+
+      const overflowDoc = buildBankStatementPdf({
+        bank: { ...idbi, page1ItemCount: 30 },
+        assets: bankAssets,
+      });
+      expect(overflowDoc.getNumberOfPages()).toBeGreaterThanOrEqual(2);
+    }
+
+    const idfc = banks.find((b) => b.slug === "idfc");
+    expect(idfc).toBeDefined();
+    if (idfc) {
+      const idfcDoc = buildBankStatementPdf({ bank: idfc, assets: {} });
+      const idfcText = Buffer.from(idfcDoc.output("arraybuffer")).toString("latin1");
+      expect(idfcText.startsWith("%PDF-")).toBe(true);
+      expect(idfcText).not.toContain("/Encrypt");
+      expect(idfcDoc.getNumberOfPages()).toBe(1);
+    }
+
+    // 3. TaxHoa PDFs with embedded EB Garamond + Inter TrueType fonts
+    const taxhoa = getTaxhoaData(db);
+    const taxhoaAssets = loadNodeAssets([
+      "/taxhoa/logo.svg",
+      "/taxhoa/seal.png",
+      "/taxhoa/sign.png",
+      "/taxhoa/candidate-sign.png",
+    ]);
+    const taxhoaFonts = loadNodeTaxhoaFonts();
+    expect(taxhoaFonts.length).toBe(10);
+
+    for (const letter of taxhoa.letters) {
+      const model = buildTaxhoaLetterDocument(letter, taxhoa);
+      expect(model.blocks.length).toBeGreaterThanOrEqual(3);
+
+      const letterDoc = buildTaxhoaPdf({
+        letter,
+        taxhoa,
+        assets: taxhoaAssets,
+        fonts: taxhoaFonts,
+      });
+      const letterText = Buffer.from(letterDoc.output("arraybuffer")).toString("latin1");
+      expect(letterText.startsWith("%PDF-")).toBe(true);
+      expect(letterDoc.getNumberOfPages()).toBe(1);
+      expect(letterText).toContain("EBGaramond");
+      expect(letterText).toContain("Inter");
+
+      // Graceful fallback when optional custom fonts are omitted
+      const fallbackDoc = buildTaxhoaPdf({
+        letter,
+        taxhoa,
+        assets: taxhoaAssets,
+      });
+      const fallbackText = Buffer.from(fallbackDoc.output("arraybuffer")).toString("latin1");
+      expect(fallbackText.startsWith("%PDF-")).toBe(true);
+      expect(fallbackDoc.getNumberOfPages()).toBe(1);
+    }
+
+    sqlite.close();
+  });
+});
