@@ -1,180 +1,164 @@
 import { jsPDF } from "jspdf";
-import { buildTaxhoaLetterDocument, type TaxhoaTextRun } from "@/lib/taxhoa/letter-content";
+import {
+  buildTaxhoaLetterDocument,
+  TAXHOA_CONTENT_TOP,
+  TAXHOA_HEADER_RULE_Y,
+  TAXHOA_LAYOUT as L,
+  type TaxhoaTextRun,
+} from "@/lib/taxhoa/letter-content";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { PdfAssetMap, PdfFontMap, PdfFontStyle } from "./types";
 
+type Rgb = readonly [number, number, number];
+
+const INK: Rgb = [15, 23, 42]; // slate-900
+const TEXT: Rgb = [51, 65, 85]; // slate-700
+const MUTED: Rgb = [71, 85, 105]; // slate-600
+const RULE: Rgb = [226, 232, 240]; // slate-200
+const ACCENT: Rgb = [15, 118, 110]; // teal-700
+
 interface ResolvedTaxhoaFonts {
-  serifFamily: string;
-  sansFamily: string;
-  hasCustomSerif: boolean;
-  hasCustomSans: boolean;
+  family: string;
+  isCustom: boolean;
   registeredStyles: Set<string>;
 }
 
 function registerTaxhoaFonts(doc: jsPDF, fonts?: PdfFontMap): ResolvedTaxhoaFonts {
   const registeredStyles = new Set<string>();
-  let hasCustomSerif = false;
-  let hasCustomSans = false;
+  let isCustom = false;
 
-  if (fonts && fonts.length > 0) {
-    for (const font of fonts) {
-      doc.addFileToVFS(font.vfsFileName, font.base64);
-      doc.addFont(font.vfsFileName, font.family, font.style);
-      registeredStyles.add(`${font.family}:${font.style}`);
-      if (font.family === "EBGaramond") hasCustomSerif = true;
-      if (font.family === "Inter") hasCustomSans = true;
-    }
+  for (const font of fonts ?? []) {
+    doc.addFileToVFS(font.vfsFileName, font.base64);
+    doc.addFont(font.vfsFileName, font.family, font.style);
+    registeredStyles.add(font.style);
+    if (font.family === "Inter") isCustom = true;
   }
 
-  return {
-    serifFamily: hasCustomSerif ? "EBGaramond" : "times",
-    sansFamily: hasCustomSans ? "Inter" : "helvetica",
-    hasCustomSerif,
-    hasCustomSans,
-    registeredStyles,
-  };
+  return { family: isCustom ? "Inter" : "helvetica", isCustom, registeredStyles };
 }
 
-function setRoleFont(
-  doc: jsPDF,
-  fonts: ResolvedTaxhoaFonts,
-  role: "serif" | "sans",
-  style: PdfFontStyle,
-): void {
-  const family = role === "serif" ? fonts.serifFamily : fonts.sansFamily;
-  const isCustom = role === "serif" ? fonts.hasCustomSerif : fonts.hasCustomSans;
-
-  if (isCustom) {
-    if (fonts.registeredStyles.has(`${family}:${style}`)) {
-      doc.setFont(family, style);
+function setFont(doc: jsPDF, fonts: ResolvedTaxhoaFonts, style: PdfFontStyle): void {
+  if (fonts.isCustom) {
+    if (fonts.registeredStyles.has(style)) {
+      doc.setFont(fonts.family, style);
       return;
     }
-    if (style === "semibold" || style === "medium") {
-      const fallback = style === "semibold" ? "bold" : "normal";
-      if (fonts.registeredStyles.has(`${family}:${fallback}`)) {
-        doc.setFont(family, fallback);
-        return;
-      }
-    }
-    doc.setFont(family, "normal");
+    const fallback = style === "semibold" ? "bold" : "normal";
+    doc.setFont(fonts.family, fonts.registeredStyles.has(fallback) ? fallback : "normal");
     return;
   }
-
-  const builtinStyle =
+  const builtin =
     style === "bold" || style === "semibold" ? "bold" : style === "italic" ? "italic" : "normal";
-  doc.setFont(family, builtinStyle);
+  doc.setFont(fonts.family, builtin);
 }
 
+/** Draw one line of text centred in a line box whose top is `top` (matches CSS half-leading). */
+function textLine(
+  doc: jsPDF,
+  text: string,
+  x: number,
+  top: number,
+  lineHeight: number,
+  align: "left" | "right" = "left",
+): void {
+  doc.text(text, x, top + lineHeight / 2, { baseline: "middle", align });
+}
+
+function style(
+  doc: jsPDF,
+  fonts: ResolvedTaxhoaFonts,
+  fontStyle: PdfFontStyle,
+  fontSize: number,
+  color: Rgb,
+): void {
+  setFont(doc, fonts, fontStyle);
+  doc.setFontSize(fontSize);
+  doc.setTextColor(color[0], color[1], color[2]);
+}
+
+/** Word-wraps mixed regular/semibold runs. Returns the top of the line box after the paragraph. */
 function drawRichParagraph(params: {
   doc: jsPDF;
   fonts: ResolvedTaxhoaFonts;
   runs: TaxhoaTextRun[];
   x: number;
-  y: number;
+  top: number;
   maxWidth: number;
+  fontSize: number;
   lineHeight: number;
-  fontSize?: number;
-  role?: "serif" | "sans";
-  boldStyle?: "bold" | "semibold";
 }): number {
-  const {
-    doc,
-    fonts,
-    runs,
-    x,
-    y,
-    maxWidth,
-    lineHeight,
-    fontSize = 10.5,
-    role = "sans",
-    boldStyle = "semibold",
-  } = params;
-  doc.setFontSize(fontSize);
+  const { doc, fonts, runs, x, top, maxWidth, fontSize, lineHeight } = params;
 
   const tokens: Array<{ word: string; bold: boolean }> = [];
   for (const run of runs) {
-    const parts = run.text.split(/(\s+)/);
-    for (const part of parts) {
-      if (part.length > 0) {
-        tokens.push({ word: part, bold: Boolean(run.bold) });
-      }
+    for (const part of run.text.split(/(\s+)/)) {
+      if (part.length > 0) tokens.push({ word: part, bold: Boolean(run.bold) });
     }
   }
 
   let cursorX = x;
-  let cursorY = y;
+  let lineTop = top;
 
   for (const token of tokens) {
-    setRoleFont(doc, fonts, role, token.bold ? boldStyle : "normal");
-    doc.setTextColor(token.bold ? 15 : 51, token.bold ? 23 : 65, token.bold ? 42 : 85);
+    style(doc, fonts, token.bold ? "semibold" : "normal", fontSize, token.bold ? INK : TEXT);
     const w = doc.getTextWidth(token.word);
     if (token.word.trim().length > 0 && cursorX + w > x + maxWidth && cursorX > x) {
       cursorX = x;
-      cursorY += lineHeight;
+      lineTop += lineHeight;
     }
-    if (cursorX === x && token.word.trim().length === 0) {
-      continue;
-    }
-    doc.text(token.word, cursorX, cursorY);
+    if (cursorX === x && token.word.trim().length === 0) continue;
+    textLine(doc, token.word, cursorX, lineTop, lineHeight);
     cursorX += w;
   }
 
-  return cursorY + lineHeight;
+  return lineTop + lineHeight;
 }
 
-function drawTaxhoaHeaderAndFooter(params: {
+function drawHeaderAndFooter(params: {
   doc: jsPDF;
   fonts: ResolvedTaxhoaFonts;
   taxhoa: TaxhoaSettingsDTO;
   headerDate: string;
   assets: PdfAssetMap;
-  pageWidth: number;
-  pageHeight: number;
-  marginX: number;
-}): number {
-  const { doc, fonts, taxhoa, headerDate, assets, pageWidth, pageHeight, marginX } = params;
-
-  // Top solid teal stripe
-  doc.setFillColor(15, 118, 110);
-  doc.rect(0, 0, pageWidth, 4, "F");
+}): void {
+  const { doc, fonts, taxhoa, headerDate, assets } = params;
+  const { header, footer, marginX, page } = L;
+  const right = page.width - marginX;
 
   const logo = assets["/taxhoa/logo.svg"];
   if (logo) {
-    const logoW = 122;
-    const logoH = logoW * (logo.height / logo.width);
-    doc.addImage(logo.dataUrl, logo.format, marginX, 34, logoW, logoH);
+    doc.addImage(
+      logo.dataUrl,
+      logo.format,
+      marginX,
+      header.top,
+      header.logo.width,
+      header.logo.height,
+    );
   } else {
-    setRoleFont(doc, fonts, "serif", "bold");
-    doc.setFontSize(20);
-    doc.setTextColor(15, 23, 42);
-    doc.text(taxhoa.companyShort || "TaxHoa", marginX, 54);
+    style(doc, fonts, "bold", 20, INK);
+    textLine(doc, taxhoa.companyShort, marginX, header.top, header.logo.height);
   }
 
-  setRoleFont(doc, fonts, "sans", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(taxhoa.brandTagline, marginX, 74);
+  const taglineTop = header.top + header.logo.height + header.taglineGap;
+  style(doc, fonts, "normal", header.tagline.fontSize, MUTED);
+  textLine(doc, taxhoa.brandTagline, marginX, taglineTop, header.tagline.lineHeight);
 
-  setRoleFont(doc, fonts, "sans", "semibold");
-  doc.setFontSize(9.5);
-  doc.setTextColor(30, 41, 59);
-  doc.text(`Date: ${headerDate}`, pageWidth - marginX, 56, { align: "right" });
+  const dateTop = header.top + (header.logo.height - header.date.lineHeight) / 2;
+  style(doc, fonts, "semibold", header.date.fontSize, INK);
+  textLine(doc, `Date: ${headerDate}`, right, dateTop, header.date.lineHeight, "right");
 
-  doc.setDrawColor(226, 232, 240);
+  doc.setDrawColor(RULE[0], RULE[1], RULE[2]);
   doc.setLineWidth(0.75);
-  doc.line(marginX, 88, pageWidth - marginX, 88);
+  doc.line(marginX, TAXHOA_HEADER_RULE_Y, right, TAXHOA_HEADER_RULE_Y);
 
-  const footerY = pageHeight - 36;
-  doc.line(marginX, footerY - 14, pageWidth - marginX, footerY - 14);
-  setRoleFont(doc, fonts, "sans", "normal");
-  doc.setFontSize(8.5);
-  doc.setTextColor(71, 85, 105);
-  doc.text(taxhoa.orgAddress, marginX, footerY);
-  setRoleFont(doc, fonts, "sans", "semibold");
-  doc.setTextColor(15, 118, 110);
-  doc.text(taxhoa.supportEmail, pageWidth - marginX, footerY, { align: "right" });
-
-  return 112;
+  const footerTop = page.height - footer.bottom - footer.lineHeight;
+  const footerRuleY = footerTop - footer.ruleGap;
+  doc.line(marginX, footerRuleY, right, footerRuleY);
+  style(doc, fonts, "normal", footer.fontSize, MUTED);
+  textLine(doc, taxhoa.orgAddress, marginX, footerTop, footer.lineHeight);
+  style(doc, fonts, "semibold", footer.fontSize, ACCENT);
+  textLine(doc, taxhoa.supportEmail, right, footerTop, footer.lineHeight, "right");
 }
 
 function drawSignatoryBlock(params: {
@@ -182,54 +166,54 @@ function drawSignatoryBlock(params: {
   fonts: ResolvedTaxhoaFonts;
   taxhoa: TaxhoaSettingsDTO;
   assets: PdfAssetMap;
-  x: number;
-  y: number;
+  top: number;
   dual: boolean;
-  pageWidth: number;
-  marginX: number;
 }): void {
-  const { doc, fonts, taxhoa, assets, x, y, dual, pageWidth, marginX } = params;
+  const { doc, fonts, taxhoa, assets, top, dual } = params;
+  const { signature: S, marginX, page } = L;
   const seal = assets["/taxhoa/seal.png"];
   const sign = assets["/taxhoa/sign.png"];
   const candidateSign = assets["/taxhoa/candidate-sign.png"];
+  const signTop = top + (S.seal.height - S.sign.height) / 2;
 
-  let imgX = x;
   if (seal) {
-    const sealH = 54;
-    const sealW = sealH * (seal.width / seal.height);
-    doc.addImage(seal.dataUrl, seal.format, imgX, y, sealW, sealH);
-    imgX += sealW + 10;
+    doc.addImage(seal.dataUrl, seal.format, marginX, top, S.seal.width, S.seal.height);
   }
   if (sign) {
-    const signH = 42;
-    const signW = signH * (sign.width / sign.height);
-    doc.addImage(sign.dataUrl, sign.format, imgX, y + 6, signW, signH);
+    doc.addImage(
+      sign.dataUrl,
+      sign.format,
+      marginX + S.seal.width + S.imageGap,
+      signTop,
+      S.sign.width,
+      S.sign.height,
+    );
   }
 
-  let textY = y + 68;
-  setRoleFont(doc, fonts, "serif", "bold");
-  doc.setFontSize(11);
-  doc.setTextColor(15, 23, 42);
-  doc.text(taxhoa.founderName, x, textY);
-  textY += 13;
-  setRoleFont(doc, fonts, "sans", "normal");
-  doc.setFontSize(9);
-  doc.setTextColor(71, 85, 105);
-  doc.text(taxhoa.founderTitle, x, textY);
-  textY += 12;
-  doc.text(taxhoa.company, x, textY);
+  const nameTop = top + S.seal.height + S.nameGap;
+  style(doc, fonts, "semibold", S.name.fontSize, INK);
+  textLine(doc, taxhoa.founderName, marginX, nameTop, S.name.lineHeight);
+  style(doc, fonts, "normal", S.meta.fontSize, MUTED);
+  let metaTop = nameTop + S.name.lineHeight;
+  for (const line of [taxhoa.founderTitle, taxhoa.company]) {
+    textLine(doc, line, marginX, metaTop, S.meta.lineHeight);
+    metaTop += S.meta.lineHeight;
+  }
 
   if (dual) {
-    const rightX = pageWidth - marginX - 150;
+    const colX = page.width - marginX - S.candidateColumnWidth;
     if (candidateSign) {
-      const cSignH = 42;
-      const cSignW = cSignH * (candidateSign.width / candidateSign.height);
-      doc.addImage(candidateSign.dataUrl, candidateSign.format, rightX + 20, y + 8, cSignW, cSignH);
+      doc.addImage(
+        candidateSign.dataUrl,
+        candidateSign.format,
+        colX,
+        signTop,
+        S.candidateSign.width,
+        S.candidateSign.height,
+      );
     }
-    setRoleFont(doc, fonts, "sans", "medium");
-    doc.setFontSize(9);
-    doc.setTextColor(71, 85, 105);
-    doc.text("Signature of the Candidate", rightX, y + 68);
+    style(doc, fonts, "medium", S.meta.fontSize, MUTED);
+    textLine(doc, "Signature of the Candidate", colX, nameTop, S.name.lineHeight);
   }
 }
 
@@ -242,11 +226,9 @@ export function buildTaxhoaPdf(params: {
   const { letter, taxhoa, assets, fonts: customFonts } = params;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const fonts = registerTaxhoaFonts(doc, customFonts);
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
   const model = buildTaxhoaLetterDocument(letter, taxhoa);
-  const { marginX } = model;
-  const contentWidth = pageWidth - marginX * 2;
+  const { marginX, page, gap } = L;
+  const contentWidth = page.width - marginX * 2;
 
   doc.setProperties({
     title: `${letter.titlePrefix}${taxhoa.candidate.fullName}`,
@@ -255,104 +237,78 @@ export function buildTaxhoaPdf(params: {
     subject: letter.subject,
   });
 
-  let y = drawTaxhoaHeaderAndFooter({
-    doc,
-    fonts,
-    taxhoa,
-    headerDate: model.headerDate,
-    assets,
-    pageWidth,
-    pageHeight,
-    marginX,
-  });
+  drawHeaderAndFooter({ doc, fonts, taxhoa, headerDate: model.headerDate, assets });
+
+  let top = TAXHOA_CONTENT_TOP;
 
   if (model.recipientLines) {
-    doc.setFontSize(9.5);
-    for (let i = 0; i < model.recipientLines.length; i++) {
-      setRoleFont(doc, fonts, "sans", i === 1 ? "bold" : "normal");
-      doc.setTextColor(i === 1 ? 15 : 51, i === 1 ? 23 : 65, i === 1 ? 42 : 85);
-      doc.text(model.recipientLines[i], marginX, y);
-      y += 13;
-    }
-    y += 12;
+    model.recipientLines.forEach((line, i) => {
+      style(doc, fonts, i === 1 ? "semibold" : "normal", L.body.fontSize, i === 1 ? INK : TEXT);
+      textLine(doc, line, marginX, top, L.body.lineHeight);
+      top += L.body.lineHeight;
+    });
+    top += gap.lg;
   }
 
   if (model.subjectBanner) {
-    setRoleFont(doc, fonts, "serif", "bold");
-    doc.setFontSize(13);
-    doc.setTextColor(15, 23, 42);
-    doc.text(model.subjectBanner.prefix, marginX, y);
-    const subjW = doc.getTextWidth(model.subjectBanner.prefix);
-    doc.setTextColor(15, 118, 110);
-    doc.text(model.subjectBanner.highlight, marginX + subjW, y);
-    y += 22;
+    style(doc, fonts, "semibold", L.subject.fontSize, INK);
+    textLine(doc, model.subjectBanner.prefix, marginX, top, L.subject.lineHeight);
+    const prefixW = doc.getTextWidth(model.subjectBanner.prefix);
+    doc.setTextColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+    textLine(doc, model.subjectBanner.highlight, marginX + prefixW, top, L.subject.lineHeight);
+    top += L.subject.lineHeight + gap.lg;
   }
 
   if (model.headingTitle) {
-    y += 14;
-    setRoleFont(doc, fonts, "serif", "bold");
-    doc.setFontSize(22);
-    doc.setTextColor(15, 23, 42);
-    doc.text(model.headingTitle, marginX, y);
-    doc.setDrawColor(15, 118, 110);
-    doc.setLineWidth(2);
-    doc.line(marginX, y + 9, marginX + 52, y + 9);
-    y += 40;
+    const { heading } = L;
+    style(doc, fonts, "bold", heading.fontSize, INK);
+    textLine(doc, model.headingTitle, marginX, top, heading.lineHeight);
+    top += heading.lineHeight + heading.ruleGap;
+    doc.setFillColor(ACCENT[0], ACCENT[1], ACCENT[2]);
+    doc.rect(marginX, top, heading.ruleWidth, heading.ruleHeight, "F");
+    top += heading.ruleHeight + gap.xl;
   }
 
-  setRoleFont(doc, fonts, "serif", "semibold");
-  doc.setFontSize(model.slug === "offer" ? 11.5 : 12.5);
-  doc.setTextColor(15, 23, 42);
-  doc.text(model.salutation, marginX, y);
-  y += model.slug === "offer" ? 18 : 24;
+  style(doc, fonts, "semibold", L.salutation.fontSize, INK);
+  textLine(doc, model.salutation, marginX, top, L.salutation.lineHeight);
+  top += L.salutation.lineHeight + gap.md;
 
   for (const block of model.blocks) {
     if (block.kind === "paragraph") {
-      y = drawRichParagraph({
+      top = drawRichParagraph({
         doc,
         fonts,
         runs: block.runs,
         x: marginX,
-        y,
+        top,
         maxWidth: contentWidth,
-        lineHeight: block.lineHeight,
         fontSize: block.fontSize,
-        boldStyle: block.boldStyle ?? "semibold",
+        lineHeight: block.lineHeight,
       });
-      y += block.spaceAfter;
     } else {
-      setRoleFont(doc, fonts, "sans", "bold");
-      doc.setFontSize(block.fontSize);
-      doc.setTextColor(15, 23, 42);
-      doc.text(block.label, marginX, y);
-      y += 14;
-      setRoleFont(doc, fonts, "sans", "normal");
-      doc.setTextColor(51, 65, 85);
-      for (const item of block.items) {
-        const wrapped = doc.splitTextToSize(`•  ${item}`, contentWidth - 14);
-        doc.text(wrapped, marginX + 12, y);
-        y += wrapped.length * block.lineHeight;
-      }
-      y += block.spaceAfter;
+      style(doc, fonts, "semibold", block.fontSize, INK);
+      textLine(doc, block.label, marginX, top, block.lineHeight);
+      top += block.lineHeight + gap.xs;
+      style(doc, fonts, "normal", block.fontSize, TEXT);
+      block.items.forEach((item, i) => {
+        const textX = marginX + L.bulletIndent;
+        textLine(doc, "•", marginX + 4, top, block.lineHeight);
+        const wrapped: string[] = doc.splitTextToSize(item, contentWidth - L.bulletIndent);
+        for (const line of wrapped) {
+          textLine(doc, line, textX, top, block.lineHeight);
+          top += block.lineHeight;
+        }
+        if (i < block.items.length - 1) top += gap.xs;
+      });
     }
+    top += block.spaceAfter;
   }
 
-  setRoleFont(doc, fonts, "sans", "medium");
-  doc.setFontSize(model.slug === "offer" ? 9.5 : 10.5);
-  doc.setTextColor(51, 65, 85);
-  doc.text(model.closing, marginX, y);
+  style(doc, fonts, "medium", L.body.fontSize, TEXT);
+  textLine(doc, model.closing, marginX, top, L.body.lineHeight);
+  top += L.body.lineHeight + L.signature.topGap;
 
-  drawSignatoryBlock({
-    doc,
-    fonts,
-    taxhoa,
-    assets,
-    x: marginX,
-    y: model.dualSignatory ? y + 18 : y + 20,
-    dual: model.dualSignatory,
-    pageWidth,
-    marginX,
-  });
+  drawSignatoryBlock({ doc, fonts, taxhoa, assets, top, dual: model.dualSignatory });
 
   return doc;
 }

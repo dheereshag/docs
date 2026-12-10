@@ -7,12 +7,12 @@ A Next.js `16.5.0` App Router document management and native `jsPDF` generation 
 - **Unified SQLite Database (`db/`, `drizzle.config.ts`)**:
   - Single SQLite database at `data/studio.db` (`PRAGMA foreign_keys = ON`) with a normalized `candidates` table (`full_name`, `first_name`, `role`, `address_line_1`, `city`, `state`, `pin_code`, `tax_id`, `monthly_compensation_inr`).
   - **Foreign Keys (`candidate_id`)**: `taxhoa_settings`, `invoice_settings`, and `banks` all reference `candidates.id` (`ON DELETE RESTRICT`), eliminating duplicated person/address/compensation records across modules.
-  - **TaxHoa (`db/taxhoa/`)**: `taxhoa_settings` and `taxhoa_letters` storing company, employment dates, letterhead, and offer/experience/relieving letter metadata.
+  - **TaxHoa (`db/taxhoa/`)**: `taxhoa_settings` stores only the per-candidate editable fields (candidate, offer date, offer deadline, joining date, relieving date, issue date); `taxhoa_letters` stores offer/experience/relieving letter metadata. Company, signatory, letterhead, working hours, benefits, and employment terms are the same for everyone and live in `lib/taxhoa/constants.ts` (`TAXHOA_FIXED`).
   - **Invoices (`db/invoice/`)**: `invoice_settings` and `invoices` storing buyer, generator configuration, and monthly invoice slips.
   - **Banks (`db/bank/`)**: `banks` and `bank_transactions` storing per-bank account metadata and transaction ledgers.
 - **Shared Letter Content & Native PDF Builders (`lib/taxhoa/`, `lib/pdf/`)**:
-  - `lib/taxhoa/letter-content.ts` provides a single declarative document model consumed identically by both the React A4 live preview (`components/taxhoa/taxhoa-letter-preview.tsx`) and the `jsPDF` builder (`lib/pdf/taxhoa.ts`).
-  - Embedded **EB Garamond** (headings, subjects, salutations) and **Inter** (body, metadata, UI) TrueType fonts (`public/taxhoa/fonts/`) loaded via `next/font/local` and embedded directly in `jsPDF`.
+  - `lib/taxhoa/letter-content.ts` provides a single declarative document model and one spacing/type scale (`TAXHOA_LAYOUT`) consumed identically by both the React A4 live preview (`components/taxhoa/taxhoa-letter-preview.tsx`) and the `jsPDF` builder (`lib/pdf/taxhoa.ts`), so margins and gaps match between preview and PDF.
+  - **Inter** TrueType fonts (`public/taxhoa/fonts/`) for all letter text, loaded via `next/font/local` and embedded directly in `jsPDF`.
   - Pure-JS password encryption for bank statements and SVG-to-PNG rasterization via `@resvg/resvg-js` in Node / Canvas in browser.
 - **Modular UI Components (`components/`)**:
   - `components.json` (`base-nova`, Base UI + Hugeicons) with semantic CSS variables in `app/globals.css` and `.taxhoa-studio` teal `--primary` tokens.

@@ -20,17 +20,10 @@ export async function updateTaxhoaSettingsAction(input: unknown): Promise<Taxhoa
   }
 
   const db = getStudioDb();
-  const { id, benefits, ...fields } = parsed.data;
+  const { id, ...fields } = parsed.data;
 
   try {
-    const info = db
-      .update(taxhoaSettings)
-      .set({
-        ...fields,
-        benefitsJson: JSON.stringify(benefits),
-      })
-      .where(eq(taxhoaSettings.id, id))
-      .run();
+    const info = db.update(taxhoaSettings).set(fields).where(eq(taxhoaSettings.id, id)).run();
     if (info.changes === 0) {
       return { ok: false, error: "TaxHoa settings record not found." };
     }

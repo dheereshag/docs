@@ -3,41 +3,11 @@ import type { PdfFontStyle } from "./types";
 export interface TaxhoaFontDescriptor {
   publicPath: string;
   vfsFileName: string;
-  family: "EBGaramond" | "Inter";
+  family: "Inter";
   style: PdfFontStyle;
 }
 
 export const TAXHOA_FONT_DESCRIPTORS: readonly TaxhoaFontDescriptor[] = [
-  {
-    publicPath: "/taxhoa/fonts/EBGaramond-Regular.ttf",
-    vfsFileName: "EBGaramond-Regular.ttf",
-    family: "EBGaramond",
-    style: "normal",
-  },
-  {
-    publicPath: "/taxhoa/fonts/EBGaramond-Medium.ttf",
-    vfsFileName: "EBGaramond-Medium.ttf",
-    family: "EBGaramond",
-    style: "medium",
-  },
-  {
-    publicPath: "/taxhoa/fonts/EBGaramond-SemiBold.ttf",
-    vfsFileName: "EBGaramond-SemiBold.ttf",
-    family: "EBGaramond",
-    style: "semibold",
-  },
-  {
-    publicPath: "/taxhoa/fonts/EBGaramond-Bold.ttf",
-    vfsFileName: "EBGaramond-Bold.ttf",
-    family: "EBGaramond",
-    style: "bold",
-  },
-  {
-    publicPath: "/taxhoa/fonts/EBGaramond-Italic.ttf",
-    vfsFileName: "EBGaramond-Italic.ttf",
-    family: "EBGaramond",
-    style: "italic",
-  },
   {
     publicPath: "/taxhoa/fonts/Inter-Regular.ttf",
     vfsFileName: "Inter-Regular.ttf",

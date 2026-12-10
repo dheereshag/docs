@@ -192,28 +192,15 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
       taxhoaSettingsSchema.safeParse({
         id: 1,
         candidateId: 1,
-        company: "TaxHoa",
-        companyShort: "TaxHoa",
-        founderName: "Founder",
-        founderTitle: "CEO",
         offerDate: "June 05, 2025",
         offerDeadline: "June 07, 2025",
         joiningDate: "June 09, 2025",
         relievingDate: "September 30, 2026",
         issueDate: "September 30, 2026",
-        brandTagline: "Tag",
-        orgAddress: "Addr",
-        supportEmail: "support@taxhoa.com",
-        workingHours: "9-6",
-        benefits: ["Health"],
-        employmentTerms: "Terms",
-        pdfAuthor: "TaxHoa",
-        pdfCreator: "TaxHoa",
-        pdfProducer: "Skia",
       }).success,
     ).toBe(true);
-    expect(
-      taxhoaSettingsSchema.safeParse({ id: 1, supportEmail: "bad", benefits: [] }).success,
-    ).toBe(false);
+    expect(taxhoaSettingsSchema.safeParse({ id: 1, candidateId: 1, joiningDate: "" }).success).toBe(
+      false,
+    );
   });
 });

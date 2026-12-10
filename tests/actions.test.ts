@@ -214,11 +214,11 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
   it("validates and persists TaxHoa settings", async () => {
     const initial = getTaxhoaData();
 
-    const badEmail = await updateTaxhoaSettingsAction({
+    const missingDate = await updateTaxhoaSettingsAction({
       ...initial,
-      supportEmail: "not-an-email",
+      joiningDate: "  ",
     });
-    expect(badEmail.ok).toBe(false);
+    expect(missingDate.ok).toBe(false);
 
     const badFk = await updateTaxhoaSettingsAction({
       ...initial,
@@ -228,13 +228,13 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
 
     const saved = await updateTaxhoaSettingsAction({
       ...initial,
-      founderName: "Sachin Sharma",
-      companyShort: "TaxHoa Labs",
+      joiningDate: "July 01, 2025",
     });
     expect(saved).toEqual({ ok: true });
 
     const after = getTaxhoaData();
-    expect(after.founderName).toBe("Sachin Sharma");
-    expect(after.companyShort).toBe("TaxHoa Labs");
+    expect(after.joiningDate).toBe("July 01, 2025");
+    // Fixed letterhead content is not stored per record
+    expect(after.companyShort).toBe(initial.companyShort);
   });
 });

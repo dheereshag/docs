@@ -1,12 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  Download01Icon,
-  Download04Icon,
-  File02Icon,
-  TextFontIcon,
-} from "@hugeicons/core-free-icons";
+import { Download01Icon, Download04Icon, File02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import {
@@ -35,31 +30,14 @@ const TAXHOA_ASSET_PATHS = [
   "/taxhoa/candidate-sign.png",
 ] as const;
 
-function parseBenefitsLines(text: string): string[] {
-  return text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
-}
-
 function toInitialFormState(taxhoa: TaxhoaSettingsDTO): TaxhoaFormState {
   return {
     candidateId: taxhoa.candidateId,
-    company: taxhoa.company,
-    companyShort: taxhoa.companyShort,
-    founderName: taxhoa.founderName,
-    founderTitle: taxhoa.founderTitle,
     offerDate: taxhoa.offerDate,
     offerDeadline: taxhoa.offerDeadline,
     joiningDate: taxhoa.joiningDate,
     relievingDate: taxhoa.relievingDate,
     issueDate: taxhoa.issueDate,
-    brandTagline: taxhoa.brandTagline,
-    orgAddress: taxhoa.orgAddress,
-    supportEmail: taxhoa.supportEmail,
-    workingHours: taxhoa.workingHours,
-    benefitsText: taxhoa.benefits.join("\n"),
-    employmentTerms: taxhoa.employmentTerms,
   };
 }
 
@@ -92,7 +70,7 @@ export function TaxhoaWorkspace({
     toInitialFormState(taxhoa),
   );
   const [form, setForm] = useState<TaxhoaFormState>(() => toInitialFormState(taxhoa));
-  const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "employment"]);
+  const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "dates"]);
   const [downloadingMode, setDownloadingMode] = useState<"single" | "all" | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const {
@@ -113,7 +91,6 @@ export function TaxhoaWorkspace({
     () => taxhoa.letters.find((l) => l.slug === activeTaxhoaTab) ?? taxhoa.letters[0],
     [taxhoa.letters, activeTaxhoaTab],
   );
-  const parsedBenefits = useMemo(() => parseBenefitsLines(form.benefitsText), [form.benefitsText]);
 
   const isDirty = useMemo(
     () =>
@@ -129,33 +106,22 @@ export function TaxhoaWorkspace({
       candidateId: selectedCandidate.id,
       candidate: selectedCandidate,
       formattedSalaryInr: formatSalaryInr(selectedCandidate.monthlyCompensationInr),
-      company: form.company,
-      companyShort: form.companyShort,
-      founderName: form.founderName,
-      founderTitle: form.founderTitle,
       offerDate: form.offerDate,
       offerDeadline: form.offerDeadline,
       joiningDate: form.joiningDate,
       relievingDate: form.relievingDate,
       issueDate: form.issueDate,
-      brandTagline: form.brandTagline,
-      orgAddress: form.orgAddress,
-      supportEmail: form.supportEmail,
-      workingHours: form.workingHours,
-      benefits: parsedBenefits,
-      employmentTerms: form.employmentTerms,
     }),
-    [taxhoa, selectedCandidate, form, parsedBenefits],
+    [taxhoa, selectedCandidate, form],
   );
 
   const updateField = useCallback(
     <K extends keyof TaxhoaFormState>(key: K, value: TaxhoaFormState[K]) => {
       setForm((prev) => ({ ...prev, [key]: value }));
-      const errorKey = key === "benefitsText" ? "benefits" : key;
       setFieldErrors((prev) => {
-        if (!prev[errorKey]) return prev;
+        if (!prev[key]) return prev;
         const next = { ...prev };
-        delete next[errorKey];
+        delete next[key];
         return next;
       });
     },
@@ -188,24 +154,11 @@ export function TaxhoaWorkspace({
     const payload = {
       id: taxhoa.id,
       candidateId: form.candidateId,
-      company: form.company,
-      companyShort: form.companyShort,
-      founderName: form.founderName,
-      founderTitle: form.founderTitle,
       offerDate: form.offerDate,
       offerDeadline: form.offerDeadline,
       joiningDate: form.joiningDate,
       relievingDate: form.relievingDate,
       issueDate: form.issueDate,
-      brandTagline: form.brandTagline,
-      orgAddress: form.orgAddress,
-      supportEmail: form.supportEmail,
-      workingHours: form.workingHours,
-      benefits: parsedBenefits,
-      employmentTerms: form.employmentTerms,
-      pdfAuthor: taxhoa.pdfAuthor,
-      pdfCreator: taxhoa.pdfCreator,
-      pdfProducer: taxhoa.pdfProducer,
     };
 
     const clientCheck = taxhoaSettingsSchema.safeParse(payload);
@@ -255,7 +208,7 @@ export function TaxhoaWorkspace({
       }
       setStatusMsg(
         mode === "single"
-          ? `Exported ${targets[0]?.subject ?? "letter"} PDF with EB Garamond & Inter.`
+          ? `Exported ${targets[0]?.subject ?? "letter"} PDF.`
           : `Exported all ${targets.length} TaxHoa PDFs.`,
       );
     } catch (err) {
@@ -277,12 +230,8 @@ export function TaxhoaWorkspace({
               <HugeiconsIcon icon={File02Icon} />
               <span>TaxHoa Studio</span>
             </Badge>
-            <Badge variant="outline" className="gap-1.5">
-              <HugeiconsIcon icon={TextFontIcon} />
-              <span>EB Garamond + Inter</span>
-            </Badge>
           </div>
-          <h1 className="taxhoa-serif text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             TaxHoa HR Letters
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -340,7 +289,6 @@ export function TaxhoaWorkspace({
           form={form}
           candidates={candidatesList}
           selectedCandidate={selectedCandidate}
-          parsedBenefitsCount={parsedBenefits.length}
           isDirty={isDirty}
           saving={saving}
           openSections={openSections}

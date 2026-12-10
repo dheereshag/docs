@@ -20,7 +20,7 @@ const MODULES = [
   {
     href: "/taxhoa",
     title: "TaxHoa HR Letters",
-    description: "Offer, Experience, and Relieving letters with EB Garamond & Inter typography",
+    description: "Offer, Experience, and Relieving letters",
     tableName: "taxhoa_settings",
     icon: File01Icon,
     highlights: ["Linked via candidate_id FK", "Offer, Experience & Relieving PDFs"],

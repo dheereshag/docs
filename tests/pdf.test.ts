@@ -55,7 +55,7 @@ describe("jsPDF document builders", () => {
       expect(idfcDoc.getNumberOfPages()).toBe(1);
     }
 
-    // 3. TaxHoa PDFs with embedded EB Garamond + Inter TrueType fonts
+    // 3. TaxHoa PDFs with embedded Inter TrueType fonts
     const taxhoa = getTaxhoaData(db);
     const taxhoaAssets = loadNodeAssets([
       "/taxhoa/logo.svg",
@@ -64,7 +64,7 @@ describe("jsPDF document builders", () => {
       "/taxhoa/candidate-sign.png",
     ]);
     const taxhoaFonts = loadNodeTaxhoaFonts();
-    expect(taxhoaFonts.length).toBe(10);
+    expect(taxhoaFonts.length).toBe(5);
 
     for (const letter of taxhoa.letters) {
       const model = buildTaxhoaLetterDocument(letter, taxhoa);
@@ -79,7 +79,7 @@ describe("jsPDF document builders", () => {
       const letterText = Buffer.from(letterDoc.output("arraybuffer")).toString("latin1");
       expect(letterText.startsWith("%PDF-")).toBe(true);
       expect(letterDoc.getNumberOfPages()).toBe(1);
-      expect(letterText).toContain("EBGaramond");
+      expect(letterText).not.toContain("EBGaramond");
       expect(letterText).toContain("Inter");
 
       // Graceful fallback when optional custom fonts are omitted

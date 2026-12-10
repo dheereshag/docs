@@ -85,24 +85,11 @@ export const STUDIO_SCHEMA_SQL = `
   CREATE TABLE taxhoa_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
-    company TEXT NOT NULL,
-    company_short TEXT NOT NULL,
-    founder_name TEXT NOT NULL,
-    founder_title TEXT NOT NULL,
     offer_date TEXT NOT NULL,
     offer_deadline TEXT NOT NULL,
     joining_date TEXT NOT NULL,
     relieving_date TEXT NOT NULL,
-    issue_date TEXT NOT NULL,
-    brand_tagline TEXT NOT NULL,
-    org_address TEXT NOT NULL,
-    support_email TEXT NOT NULL,
-    working_hours TEXT NOT NULL,
-    benefits_json TEXT NOT NULL,
-    employment_terms TEXT NOT NULL,
-    pdf_author TEXT NOT NULL,
-    pdf_creator TEXT NOT NULL,
-    pdf_producer TEXT NOT NULL
+    issue_date TEXT NOT NULL
   );
 
   CREATE TABLE taxhoa_letters (

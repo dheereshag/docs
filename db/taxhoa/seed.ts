@@ -24,30 +24,11 @@ export function seedTaxhoaDatabase(
     .insert(taxhoaSettings)
     .values({
       candidateId,
-      company: "TaxHoa (Amoeba Global FZ-LLC)",
-      companyShort: "TaxHoa",
-      founderName: "Sachin",
-      founderTitle: "Founder & CEO",
       offerDate: "June 05, 2025",
       offerDeadline: "June 07, 2025",
       joiningDate: "June 09, 2025",
       relievingDate: "September 30, 2026",
       issueDate: "September 30, 2026",
-      brandTagline: "Tax Accounting, Simplified",
-      orgAddress: "Ras Al Khaimah, 10055, AE",
-      supportEmail: "support@taxhoa.com",
-      workingHours: "Monday to Friday, 10:00 AM - 7:00 PM IST.",
-      benefitsJson: JSON.stringify([
-        "Health insurance coverage starting from your first month of employment.",
-        "30 days of paid vacation per calendar year.",
-        "Paid sick leave in accordance with company policy.",
-        "Access to professional learning and development programs.",
-      ]),
-      employmentTerms:
-        "This is an at-will employment relationship that may be terminated by either party with 30 days written notice. This offer is contingent upon your acceptance of the Employment Contract and company policies.",
-      pdfAuthor: "TaxHoa",
-      pdfCreator: "TaxHoa",
-      pdfProducer: "Skia/PDF m151",
     })
     .returning()
     .all();

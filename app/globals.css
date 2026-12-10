@@ -100,10 +100,6 @@
   }
 }
 
-.taxhoa-serif {
-  font-family: var(--font-taxhoa-serif), Georgia, serif;
-}
-
 .taxhoa-sans {
   font-family: var(--font-taxhoa-sans), system-ui, sans-serif;
 }

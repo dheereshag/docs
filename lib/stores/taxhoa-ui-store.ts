@@ -23,9 +23,15 @@ export const useTaxhoaUiStore = create<TaxhoaUiState>()(
     }),
     {
       name: "docs-taxhoa-ui",
-      version: 1,
+      version: 2,
       storage: createJSONStorage(() => localStorage),
       skipHydration: true,
+      // Only the tab is persisted: a restored zoom would resize the preview after first paint.
+      partialize: (state) => ({ activeTaxhoaTab: state.activeTaxhoaTab }),
+      migrate: (persisted) => {
+        const tab = (persisted as Partial<TaxhoaUiState> | null)?.activeTaxhoaTab;
+        return { activeTaxhoaTab: tab ?? "offer" };
+      },
     },
   ),
 );
