@@ -1,21 +1,27 @@
 import { getStudioDb, type StudioDbOrTx } from "../index";
 import { ensureDefaultCandidate } from "../candidates/seed";
 import { invoiceSettings, invoices } from "./schema";
+import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
 import { fetchHistoricalExchangeRate, generateInvoiceSlipsDraft } from "@/lib/invoice/format";
 
 export async function prepareInvoiceSeedRates(
   slipDrafts: ReturnType<typeof generateInvoiceSlipsDraft>,
-  fallbackExchangeRate: number,
   fetchFx: boolean,
 ): Promise<void> {
   if (!fetchFx || slipDrafts.length === 0) {
     return;
   }
   const rates = await Promise.all(
-    slipDrafts.map((draft) => fetchHistoricalExchangeRate(draft.dueDateIso, fallbackExchangeRate)),
+    slipDrafts.map(async (draft) => {
+      try {
+        return await fetchHistoricalExchangeRate(draft.dueDateIso);
+      } catch {
+        return DEFAULT_OFFLINE_SEED_RATE;
+      }
+    }),
   );
   slipDrafts.forEach((draft, idx) => {
-    draft.exchangeRate = rates[idx] ?? fallbackExchangeRate;
+    draft.exchangeRate = rates[idx] ?? DEFAULT_OFFLINE_SEED_RATE;
   });
 }
 
@@ -45,9 +51,6 @@ export function insertInvoiceSeedRows(
     .insert(invoiceSettings)
     .values({
       candidateId,
-      buyerCompany: "Amoeba Global FZ LLC",
-      buyerAddress: "PO Box 10055, Ras Al Khaimah UNITED ARAB EMIRATES",
-      buyerTaxId: "0000004036244",
       slipCount: 6,
       lastMonthYear: 2026,
       lastMonthMonth: 10,
@@ -56,15 +59,6 @@ export function insertInvoiceSeedRows(
       baseInvoiceNumber: 1074823,
       minStep: 35000,
       maxStep: 48000,
-      fallbackExchangeRate: 82.15,
-      companyName: "Ontop Holdings Inc",
-      companyAddress:
-        "Ontop Holdings Inc. - 251 Little Falls Drive, Wilmington, New Castle County, Delaware, 19808 | www.getontop.com",
-      pdfTitle: "Invoice",
-      pdfAuthor: "Ontop Holdings Inc",
-      pdfCreator: "Ontop Holdings Inc",
-      pdfProducer: "iText® 5.5.13.3 ©2000-2026 iText Group NV (AGPL-version)",
-      pdfSubject: "Contract",
     })
     .returning()
     .all();
@@ -80,8 +74,8 @@ export function insertInvoiceSeedRows(
       baseInvoiceNumber: settings.baseInvoiceNumber,
       minStep: settings.minStep,
       maxStep: settings.maxStep,
-      buyer: settings.buyerCompany,
-      fallbackExchangeRate: settings.fallbackExchangeRate,
+      buyer: INVOICE_FIXED.buyerCompany,
+      defaultExchangeRate: DEFAULT_OFFLINE_SEED_RATE,
       seed: "docs-ssot",
     });
 
@@ -117,11 +111,11 @@ export async function seedInvoiceDatabase(
     baseInvoiceNumber: 1074823,
     minStep: 35000,
     maxStep: 48000,
-    buyer: "Amoeba Global FZ LLC",
-    fallbackExchangeRate: 82.15,
+    buyer: INVOICE_FIXED.buyerCompany,
+    defaultExchangeRate: DEFAULT_OFFLINE_SEED_RATE,
     seed: "docs-ssot",
   });
 
-  await prepareInvoiceSeedRates(slipDrafts, 82.15, fetchFx);
+  await prepareInvoiceSeedRates(slipDrafts, fetchFx);
   return insertInvoiceSeedRows(db, { reset, candidateId, prefetchedDrafts: slipDrafts });
 }

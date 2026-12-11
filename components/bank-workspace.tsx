@@ -3,7 +3,16 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { Delete02Icon, Download01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import {
+  ArrowLeft01Icon,
+  Delete02Icon,
+  Download01Icon,
+  FloppyDiskIcon,
+  PlusSignIcon,
+  RotateLeft01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   deleteBankAction,
@@ -14,9 +23,17 @@ import {
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
-import { FormField, TextareaField } from "@/components/ui/form-field";
+import { RhfNumberField, RhfTextField, RhfTextareaField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
 import {
@@ -31,6 +48,45 @@ import { computeBankLedger, formatInrCurrency, formatStatementTimestamp } from "
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import type { BankDTO } from "@/lib/types/bank";
 import type { CandidateDTO } from "@/lib/types/candidate";
+import { bankSchema, bankTransactionSchema } from "@/lib/validators/bank";
+import type * as z from "zod";
+
+type BankFormValues = z.input<typeof bankSchema>;
+type BankTxnFormValues = z.input<typeof bankTransactionSchema>;
+
+function toBankDefaults(bank: BankDTO): BankFormValues {
+  return {
+    id: bank.id,
+    candidateId: bank.candidateId,
+    slug: bank.slug,
+    displayName: bank.displayName,
+    footerLabel: bank.footerLabel,
+    accountType: bank.accountType,
+    accountNumber: bank.accountNumber,
+    branch: bank.branch,
+    ifsc: bank.ifsc,
+    currency: bank.currency,
+    openingBalance: bank.openingBalance,
+    page1ItemCount: bank.page1ItemCount,
+    expectedTxnCount: bank.transactions.length,
+    password: bank.password,
+    logoPath: bank.logoPath,
+    watermarkPath: bank.watermarkPath,
+    pdfCreator: bank.pdfCreator,
+    pdfProducer: bank.pdfProducer,
+  };
+}
+
+function toNewTxnDefaults(bankId: number, nextSortOrder: number): BankTxnFormValues {
+  return {
+    bankId,
+    sortOrder: nextSortOrder,
+    txnDate: "",
+    details: "",
+    debit: 0,
+    credit: 0,
+  };
+}
 
 export function BankWorkspace({
   bank,
@@ -52,39 +108,38 @@ export function BankWorkspace({
     return [...merged.values()];
   }, [initialCandidates, localCandidateEdits]);
 
-  const [formState, setFormState] = useState({
-    candidateId: bank.candidateId,
-    displayName: bank.displayName,
-    footerLabel: bank.footerLabel,
-    accountType: bank.accountType,
-    accountNumber: bank.accountNumber,
-    branch: bank.branch,
-    ifsc: bank.ifsc,
-    currency: bank.currency,
-    openingBalance: String(bank.openingBalance),
-    page1ItemCount: String(bank.page1ItemCount),
-    password: bank.password,
-  });
-
-  const [newTxn, setNewTxn] = useState({
-    txnDate: "",
-    details: "",
-    debit: "0",
-    credit: "0",
-  });
   const [confirmDeleteBank, setConfirmDeleteBank] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [activeAction, setActiveAction] = useState<"bank" | "delete" | "txn" | null>(null);
-  const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, run } = useAsyncAction();
+  const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, clearMessages, run } = useAsyncAction();
+
+  const bankForm = useForm<BankFormValues>({
+    resolver: zodResolver(bankSchema),
+    defaultValues: toBankDefaults(bank),
+    mode: "onTouched",
+  });
+
+  const txnForm = useForm<BankTxnFormValues>({
+    resolver: zodResolver(bankTransactionSchema),
+    defaultValues: toNewTxnDefaults(bank.id, bank.transactions.length + 1),
+    mode: "onTouched",
+  });
+
+  const watchedBank = useWatch({ control: bankForm.control });
+  const currentCandidateId = watchedBank.candidateId ?? bank.candidateId;
+  const currentDisplayName = watchedBank.displayName || bank.displayName;
+  const currentCurrency = watchedBank.currency || bank.currency;
 
   const selectedCandidate = useMemo(
-    () => candidatesList.find((c) => c.id === formState.candidateId) ?? bank.candidate,
-    [candidatesList, formState.candidateId, bank.candidate],
+    () => candidatesList.find((c) => c.id === currentCandidateId) ?? bank.candidate,
+    [candidatesList, currentCandidateId, bank.candidate],
   );
 
-  const previewOpeningBalance = Number.isFinite(Number(formState.openingBalance))
-    ? Number(formState.openingBalance)
-    : bank.openingBalance;
+  const previewOpeningBalance =
+    typeof watchedBank.openingBalance === "number" && Number.isFinite(watchedBank.openingBalance)
+      ? watchedBank.openingBalance
+      : bank.openingBalance;
+
   const ledger = useMemo(
     () => computeBankLedger(previewOpeningBalance, bank.transactions),
     [previewOpeningBalance, bank.transactions],
@@ -95,39 +150,21 @@ export function BankWorkspace({
     setStatusMsg(`Updated candidate "${saved.fullName}".`);
   }
 
-  async function handleSaveBank(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onSaveBank(values: BankFormValues): Promise<void> {
+    clearMessages();
     setActiveAction("bank");
-    await run(
-      () =>
-        upsertBankAction({
-          id: bank.id,
-          candidateId: formState.candidateId,
-          slug: bank.slug,
-          displayName: formState.displayName,
-          footerLabel: formState.footerLabel,
-          accountType: formState.accountType,
-          accountNumber: formState.accountNumber,
-          branch: formState.branch,
-          ifsc: formState.ifsc,
-          currency: formState.currency,
-          openingBalance:
-            formState.openingBalance.trim() === "" ? Number.NaN : Number(formState.openingBalance),
-          page1ItemCount:
-            formState.page1ItemCount.trim() === "" ? Number.NaN : Number(formState.page1ItemCount),
-          expectedTxnCount: bank.transactions.length,
-          password: formState.password,
-          logoPath: bank.logoPath,
-          watermarkPath: bank.watermarkPath,
-          pdfCreator: bank.pdfCreator,
-          pdfProducer: bank.pdfProducer,
-        }),
-      {
-        fallbackError: "Failed to save bank settings.",
-        successMessage: "Bank settings saved to data/studio.db.",
-      },
-    );
+    const payload: BankFormValues = {
+      ...values,
+      expectedTxnCount: bank.transactions.length,
+    };
+    const res = await run(() => upsertBankAction(payload), {
+      fallbackError: "Failed to save bank settings.",
+      successMessage: "Bank settings saved to data/studio.db.",
+    });
     setActiveAction(null);
+    if (res?.ok) {
+      bankForm.reset(payload);
+    }
   }
 
   async function handleDeleteBank(): Promise<void> {
@@ -147,30 +184,21 @@ export function BankWorkspace({
     }
   }
 
-  async function handleAddTransaction(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onAddTransaction(values: BankTxnFormValues): Promise<void> {
+    clearMessages();
     setActiveAction("txn");
-    const res = await run(
-      () =>
-        upsertBankTransactionAction(
-          {
-            bankId: bank.id,
-            sortOrder: bank.transactions.length + 1,
-            txnDate: newTxn.txnDate,
-            details: newTxn.details,
-            debit: newTxn.debit.trim() === "" ? 0 : Number(newTxn.debit),
-            credit: newTxn.credit.trim() === "" ? 0 : Number(newTxn.credit),
-          },
-          bank.slug,
-        ),
-      {
-        fallbackError: "Failed to add transaction.",
-        successMessage: "Transaction added to data/studio.db.",
-      },
-    );
+    const payload: BankTxnFormValues = {
+      ...values,
+      bankId: bank.id,
+      sortOrder: bank.transactions.length + 1,
+    };
+    const res = await run(() => upsertBankTransactionAction(payload, bank.slug), {
+      fallbackError: "Failed to add transaction.",
+      successMessage: "Transaction added to data/studio.db.",
+    });
     setActiveAction(null);
     if (res?.ok) {
-      setNewTxn({ txnDate: "", details: "", debit: "0", credit: "0" });
+      txnForm.reset(toNewTxnDefaults(bank.id, bank.transactions.length + 2));
     }
   }
 
@@ -189,15 +217,17 @@ export function BankWorkspace({
         import("@/lib/pdf/bank-statement"),
       ]);
       const assets = await loadBrowserAssets([bank.logoPath, bank.watermarkPath]);
-      const parsedPage1 = Number(formState.page1ItemCount);
+      const values = bankForm.getValues();
       const doc = buildBankStatementPdf({
         bank: {
           ...bank,
-          ...formState,
+          ...values,
           candidate: selectedCandidate,
           openingBalance: previewOpeningBalance,
           page1ItemCount:
-            Number.isInteger(parsedPage1) && parsedPage1 >= 1 ? parsedPage1 : bank.page1ItemCount,
+            Number.isInteger(values.page1ItemCount) && values.page1ItemCount >= 1
+              ? values.page1ItemCount
+              : bank.page1ItemCount,
         },
         assets,
       });
@@ -211,14 +241,17 @@ export function BankWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <Link href="/banks" className="text-sm text-muted-foreground hover:text-foreground">
-              Banks /
-            </Link>
-            <h1 className="text-2xl font-semibold tracking-tight">{formState.displayName}</h1>
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="xs" render={<Link href="/banks" />} nativeButton={false}>
+              <HugeiconsIcon icon={ArrowLeft01Icon} data-icon="inline-start" />
+              <span>Banks</span>
+            </Button>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
+              {currentDisplayName}
+            </h1>
             <Badge variant="secondary" className="font-mono">
               {bank.slug}
             </Badge>
@@ -228,12 +261,13 @@ export function BankWorkspace({
             <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong>{" "}
             &middot; Ending Balance:{" "}
             <span className="font-mono font-medium text-foreground">
-              {formatInrCurrency(ledger.endingBalance, formState.currency)}
+              {formatInrCurrency(ledger.endingBalance, currentCurrency)}
             </span>
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
+            type="button"
             variant={confirmDeleteBank ? "destructive" : "outline"}
             onClick={handleDeleteBank}
             disabled={activeAction === "delete"}
@@ -252,7 +286,7 @@ export function BankWorkspace({
                   : "Delete Bank"}
             </span>
           </Button>
-          <Button onClick={handleDownloadPdf} disabled={downloading}>
+          <Button type="button" onClick={handleDownloadPdf} disabled={downloading}>
             {downloading ? (
               <Spinner data-icon="inline-start" />
             ) : (
@@ -265,165 +299,209 @@ export function BankWorkspace({
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        <div className="flex flex-col gap-6 lg:col-span-5">
+      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
+        <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-5">
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b">
               <CardTitle>Account Holder (Candidate FK) &amp; Bank Settings</CardTitle>
               <CardDescription>
-                Persisted in <code className="font-mono">data/studio.db</code>
+                Persisted in <code className="font-mono">data/studio.db</code>. Fields marked{" "}
+                <span className="text-destructive">*</span> are required.
               </CardDescription>
+              <CardAction>
+                <FormDirtyBadge isDirty={bankForm.formState.isDirty} />
+              </CardAction>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <CandidateSelector
-                candidates={candidatesList}
-                selectedCandidateId={formState.candidateId}
-                onSelectCandidate={(candidateId) =>
-                  setFormState((prev) => ({ ...prev, candidateId }))
-                }
-                onCandidateUpserted={handleCandidateUpserted}
-                label="Account Holder (Candidate FK)"
-              />
+            <CardContent>
+              <form
+                onSubmit={bankForm.handleSubmit(onSaveBank)}
+                noValidate
+                className="flex flex-col gap-4"
+              >
+                <Controller
+                  control={bankForm.control}
+                  name="candidateId"
+                  render={({ field, fieldState }) => (
+                    <CandidateSelector
+                      candidates={candidatesList}
+                      selectedCandidateId={field.value}
+                      onSelectCandidate={field.onChange}
+                      onCandidateUpserted={handleCandidateUpserted}
+                      label="Account Holder (Candidate FK)"
+                      required
+                      error={fieldState.error?.message}
+                    />
+                  )}
+                />
 
-              <form onSubmit={handleSaveBank}>
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="displayName"
                     id="b-name"
                     label="Display Name"
-                    value={formState.displayName}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, displayName: e.target.value }))
-                    }
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="footerLabel"
                     id="b-footer"
                     label="Footer Label"
-                    value={formState.footerLabel}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, footerLabel: e.target.value }))
-                    }
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="accountType"
                     id="b-type"
                     label="Account Type"
-                    value={formState.accountType}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, accountType: e.target.value }))
-                    }
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="accountNumber"
                     id="b-num"
                     label="Account Number"
-                    value={formState.accountNumber}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, accountNumber: e.target.value }))
-                    }
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="ifsc"
                     id="b-ifsc"
                     label="IFSC"
-                    value={formState.ifsc}
-                    onChange={(e) => setFormState((prev) => ({ ...prev, ifsc: e.target.value }))}
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="branch"
                     id="b-branch"
                     label="Branch"
-                    value={formState.branch}
-                    onChange={(e) => setFormState((prev) => ({ ...prev, branch: e.target.value }))}
+                    required
                   />
-                  <FormField
+                  <RhfNumberField
+                    control={bankForm.control}
+                    name="openingBalance"
                     id="b-open"
                     label="Opening Balance"
-                    type="number"
                     step="0.01"
-                    value={formState.openingBalance}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, openingBalance: e.target.value }))
-                    }
+                    required
                   />
-                  <FormField
+                  <RhfNumberField
+                    control={bankForm.control}
+                    name="page1ItemCount"
                     id="b-page1"
                     label="Page 1 Rows"
-                    type="number"
-                    value={formState.page1ItemCount}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, page1ItemCount: e.target.value }))
-                    }
+                    min={1}
+                    max={30}
+                    required
                   />
-                  <FormField
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="password"
                     id="b-pwd"
                     label="PDF Password"
-                    value={formState.password}
-                    onChange={(e) =>
-                      setFormState((prev) => ({ ...prev, password: e.target.value }))
-                    }
                     placeholder="Optional password"
                     containerClassName="sm:col-span-2"
                   />
-                  <div className="flex justify-end sm:col-span-2">
-                    <Button type="submit" disabled={activeAction === "bank"}>
-                      {activeAction === "bank" ? <Spinner data-icon="inline-start" /> : null}
-                      <span>{activeAction === "bank" ? "Saving..." : "Save Bank Settings"}</span>
-                    </Button>
-                  </div>
                 </FieldGroup>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => bankForm.reset()}
+                    disabled={!bankForm.formState.isDirty || activeAction === "bank"}
+                  >
+                    <HugeiconsIcon icon={RotateLeft01Icon} data-icon="inline-start" />
+                    <span>Reset</span>
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={!bankForm.formState.isDirty || activeAction === "bank"}
+                  >
+                    {activeAction === "bank" ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <HugeiconsIcon icon={FloppyDiskIcon} data-icon="inline-start" />
+                    )}
+                    <span>{activeAction === "bank" ? "Saving..." : "Save Bank Settings"}</span>
+                  </Button>
+                </div>
               </form>
             </CardContent>
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="border-b">
               <CardTitle>Add Transaction</CardTitle>
               <CardDescription>Appends to SQLite ledger and recalculates balances</CardDescription>
+              <CardAction>
+                <FormDirtyBadge
+                  isDirty={txnForm.formState.isDirty}
+                  dirtyLabel="Unsaved edits"
+                  cleanLabel="Draft"
+                />
+              </CardAction>
             </CardHeader>
             <CardContent>
-              <form onSubmit={handleAddTransaction}>
+              <form onSubmit={txnForm.handleSubmit(onAddTransaction)} noValidate>
                 <FieldGroup className="gap-3">
                   <div className="grid gap-3 sm:grid-cols-3">
-                    <FormField
+                    <RhfTextField
+                      control={txnForm.control}
+                      name="txnDate"
                       id="t-date"
                       label="Date"
                       placeholder="01 Nov 2026"
-                      value={newTxn.txnDate}
-                      onChange={(e) => setNewTxn((prev) => ({ ...prev, txnDate: e.target.value }))}
+                      required
                     />
-                    <FormField
+                    <RhfNumberField
+                      control={txnForm.control}
+                      name="debit"
                       id="t-debit"
                       label="Debit"
-                      type="number"
+                      min={0}
                       step="0.01"
-                      value={newTxn.debit}
-                      onChange={(e) => setNewTxn((prev) => ({ ...prev, debit: e.target.value }))}
+                      required
                     />
-                    <FormField
+                    <RhfNumberField
+                      control={txnForm.control}
+                      name="credit"
                       id="t-credit"
                       label="Credit"
-                      type="number"
+                      min={0}
                       step="0.01"
-                      value={newTxn.credit}
-                      onChange={(e) => setNewTxn((prev) => ({ ...prev, credit: e.target.value }))}
+                      required
                     />
                   </div>
-                  <TextareaField
+                  <RhfTextareaField
+                    control={txnForm.control}
+                    name="details"
                     id="t-details"
                     label="Transaction Details"
                     placeholder="UPI/..."
-                    value={newTxn.details}
-                    onChange={(e) => setNewTxn((prev) => ({ ...prev, details: e.target.value }))}
+                    required
                   />
-                  <Button
-                    type="submit"
-                    variant="outline"
-                    className="w-full"
-                    disabled={activeAction === "txn"}
-                  >
-                    {activeAction === "txn" ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
-                    )}
-                    <span>{activeAction === "txn" ? "Adding..." : "Add Transaction"}</span>
-                  </Button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => txnForm.reset()}
+                      disabled={!txnForm.formState.isDirty || activeAction === "txn"}
+                    >
+                      <HugeiconsIcon icon={RotateLeft01Icon} data-icon="inline-start" />
+                      <span>Reset</span>
+                    </Button>
+                    <Button type="submit" variant="outline" disabled={activeAction === "txn"}>
+                      {activeAction === "txn" ? (
+                        <Spinner data-icon="inline-start" />
+                      ) : (
+                        <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
+                      )}
+                      <span>{activeAction === "txn" ? "Adding..." : "Add Transaction"}</span>
+                    </Button>
+                  </div>
                 </FieldGroup>
               </form>
             </CardContent>
@@ -431,16 +509,16 @@ export function BankWorkspace({
         </div>
 
         <Card className="lg:col-span-7">
-          <CardHeader>
+          <CardHeader className="border-b">
             <CardTitle>Live Statement Ledger Preview</CardTitle>
-            <CardDescription>
+            <CardDescription className="break-words">
               Holder: {selectedCandidate.fullName} &middot; Opening{" "}
-              {formatInrCurrency(previewOpeningBalance, formState.currency)} &middot; Credits +
-              {formatInrCurrency(ledger.totalCredits, formState.currency)} &middot; Debits -
-              {formatInrCurrency(ledger.totalDebits, formState.currency)}
+              {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits +
+              {formatInrCurrency(ledger.totalCredits, currentCurrency)} &middot; Debits -
+              {formatInrCurrency(ledger.totalDebits, currentCurrency)}
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="p-2 sm:p-4">
             <Table className="text-xs">
               <TableHeader>
                 <TableRow>
@@ -463,20 +541,21 @@ export function BankWorkspace({
                   ledger.transactions.map((txn) => (
                     <TableRow key={txn.id} className="align-top">
                       <TableCell className="font-mono">{txn.txnDate}</TableCell>
-                      <TableCell className="whitespace-pre-line text-muted-foreground">
+                      <TableCell className="min-w-44 whitespace-pre-line text-muted-foreground">
                         {txn.details}
                       </TableCell>
                       <TableCell className="text-right font-mono">
-                        {txn.debit > 0 ? formatInrCurrency(txn.debit, formState.currency) : "-"}
+                        {txn.debit > 0 ? formatInrCurrency(txn.debit, currentCurrency) : "-"}
                       </TableCell>
                       <TableCell className="text-right font-mono font-medium text-primary">
-                        {txn.credit > 0 ? formatInrCurrency(txn.credit, formState.currency) : "-"}
+                        {txn.credit > 0 ? formatInrCurrency(txn.credit, currentCurrency) : "-"}
                       </TableCell>
                       <TableCell className="text-right font-mono font-medium">
-                        {formatInrCurrency(txn.balance, formState.currency)}
+                        {formatInrCurrency(txn.balance, currentCurrency)}
                       </TableCell>
                       <TableCell className="text-right">
                         <Button
+                          type="button"
                           variant="ghost"
                           size="icon-xs"
                           aria-label="Delete transaction"

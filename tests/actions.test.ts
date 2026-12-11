@@ -15,7 +15,11 @@ import {
   upsertBankTransactionAction,
 } from "@/app/actions/bank";
 import { deleteCandidateAction, upsertCandidateAction } from "@/app/actions/candidate";
-import { updateInvoiceSettingsAction, updateInvoiceSlipAction } from "@/app/actions/invoice";
+import {
+  syncInvoiceFxRatesAction,
+  updateInvoiceSettingsAction,
+  updateInvoiceSlipAction,
+} from "@/app/actions/invoice";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import { createStudioDatabase } from "@/db";
 import { getAllBanks, getBankBySlug } from "@/db/bank/queries";
@@ -38,6 +42,7 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
   });
 
   afterAll(() => {
+    vi.restoreAllMocks();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
@@ -49,11 +54,12 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     const blockedDelete = await deleteCandidateAction(primary.id);
     expect(blockedDelete.ok).toBe(false);
 
-    // Updating the shared candidate propagates to TaxHoa, Invoices, and Banks
+    // Updating the shared candidate propagates derived fullName to TaxHoa, Invoices, and Banks
     const updatedPrimary = await upsertCandidateAction({
       ...primary,
-      fullName: "Jane Candidate",
       firstName: "Jane",
+      middleName: "",
+      lastName: "Candidate",
       monthlyCompensationInr: 120000,
     });
     expect(updatedPrimary.ok).toBe(true);
@@ -65,8 +71,9 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
 
     // Creating and deleting an unreferenced candidate succeeds
     const created = await upsertCandidateAction({
-      fullName: "Temporary Person",
       firstName: "Temporary",
+      middleName: "Mid",
+      lastName: "Person",
       role: "Designer",
       addressLine1: "42 Park Street",
       city: "Bengaluru",
@@ -78,6 +85,9 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     expect(created.ok).toBe(true);
     const createdId = created.ok ? created.candidate?.id : undefined;
     expect(createdId).toBeTypeOf("number");
+    if (created.ok) {
+      expect(created.candidate?.fullName).toBe("Temporary Mid Person");
+    }
 
     if (createdId) {
       const deleted = await deleteCandidateAction(createdId);
@@ -135,7 +145,14 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     expect(hdfc?.candidateId).toBe(primary.id);
 
     const badTxn = await upsertBankTransactionAction(
-      { bankId: hdfc?.id ?? 0, sortOrder: 1, txnDate: "01 Nov 2026", details: "Test", debit: -10 },
+      {
+        bankId: hdfc?.id ?? 0,
+        sortOrder: 1,
+        txnDate: "01 Nov 2026",
+        details: "Test",
+        debit: -10,
+        credit: 0,
+      },
       "hdfc",
     );
     expect(badTxn.ok).toBe(false);
@@ -165,7 +182,15 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     expect(getAllBanks().some((b) => b.slug === "hdfc")).toBe(false);
   });
 
-  it("validates and persists invoice settings, slip regeneration, and FX edits", async () => {
+  it("validates and persists invoice settings, slip regeneration, and FX sync", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ rates: { INR: 84.12345 } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+
     const initial = getInvoicesData();
 
     const invalidStep = await updateInvoiceSettingsAction({
@@ -184,7 +209,6 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     const updated = await updateInvoiceSettingsAction(
       {
         ...initial.settings,
-        buyerCompany: "Acme Corp",
         slipCount: 3,
         lastMonthYear: 2026,
         lastMonthMonth: 4,
@@ -201,7 +225,11 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
       "2026-03-31",
       "2026-04-30",
     ]);
-    expect(after.invoices.every((s) => s.buyer === "Acme Corp")).toBe(true);
+    expect(after.invoices.every((s) => s.buyer === "Amoeba Global FZ LLC")).toBe(true);
+    expect(after.invoices.every((s) => s.exchangeRate === 84.12345)).toBe(true);
+
+    const synced = await syncInvoiceFxRatesAction();
+    expect(synced).toEqual({ ok: true, updatedCount: 3 });
 
     const badSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 0 });
     expect(badSlip.ok).toBe(false);
@@ -209,6 +237,8 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     const goodSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 85.5 });
     expect(goodSlip).toEqual({ ok: true });
     expect(getInvoicesData().invoices[0]?.exchangeRate).toBe(85.5);
+
+    fetchSpy.mockRestore();
   });
 
   it("validates and persists TaxHoa settings", async () => {

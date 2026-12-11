@@ -2,6 +2,7 @@
 
 import { eq } from "drizzle-orm";
 import { getStudioDb } from "@/db";
+import { toCandidateDto } from "@/db/candidates/queries";
 import { candidates } from "@/db/candidates/schema";
 import {
   extractSqliteErrorInfo,
@@ -28,17 +29,19 @@ export async function upsertCandidateAction(input: unknown): Promise<CandidateAc
   try {
     let candidate: CandidateDTO | undefined;
     if (id) {
-      [candidate] = db
+      const [row] = db
         .update(candidates)
         .set(fields)
         .where(eq(candidates.id, id))
         .returning()
         .all();
-      if (!candidate) {
+      if (!row) {
         return { ok: false, error: "Candidate not found." };
       }
+      candidate = toCandidateDto(row);
     } else {
-      [candidate] = db.insert(candidates).values(fields).returning().all();
+      const [row] = db.insert(candidates).values(fields).returning().all();
+      candidate = row ? toCandidateDto(row) : undefined;
     }
 
     revalidateAllModules();

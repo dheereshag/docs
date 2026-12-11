@@ -31,6 +31,9 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     const allCandidates = getAllCandidates(db);
     expect(allCandidates).toHaveLength(1);
     const cand = allCandidates[0];
+    expect(cand?.firstName).toBe("Kaushlendra");
+    expect(cand?.middleName).toBe("Pratap");
+    expect(cand?.lastName).toBe("Singh");
     expect(cand?.fullName).toBe("Kaushlendra Pratap Singh");
 
     const usage = getCandidatesWithUsage(db);
@@ -89,21 +92,28 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     process.env.DATABASE_URL = prevDb;
   });
 
-  it("validates module and candidate payloads with Zod", () => {
-    expect(
-      candidateSchema.safeParse({
-        fullName: "Test User",
-        firstName: "Test",
-        role: "Engineer",
-        addressLine1: "Line 1",
-        city: "City",
-        state: "State",
-        pinCode: "110001",
-        taxId: "ABCDE1234F",
-        monthlyCompensationInr: 92000,
-      }).success,
-    ).toBe(true);
-    expect(candidateSchema.safeParse({ fullName: "" }).success).toBe(false);
+  it("validates module and candidate payloads with Zod and collapses repeated whitespace", () => {
+    const parsedCand = candidateSchema.safeParse({
+      firstName: "  Test   ",
+      middleName: "  Mid   Name ",
+      lastName: "  User  ",
+      role: "  Software   Engineer ",
+      addressLine1: "Line   1",
+      city: "City",
+      state: "State",
+      pinCode: "110001",
+      taxId: "ABCDE1234F",
+      monthlyCompensationInr: 92000,
+    });
+    expect(parsedCand.success).toBe(true);
+    if (parsedCand.success) {
+      expect(parsedCand.data.firstName).toBe("Test");
+      expect(parsedCand.data.middleName).toBe("Mid Name");
+      expect(parsedCand.data.lastName).toBe("User");
+      expect(parsedCand.data.role).toBe("Software Engineer");
+    }
+    expect(candidateSchema.safeParse({ firstName: "", lastName: "User" }).success).toBe(false);
+    expect(candidateSchema.safeParse({ firstName: "Test", lastName: "" }).success).toBe(false);
 
     expect(
       bankSchema.safeParse({
@@ -140,9 +150,6 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
       invoiceSettingsSchema.safeParse({
         id: 1,
         candidateId: 1,
-        buyerCompany: "Buyer",
-        buyerAddress: "Buyer Addr",
-        buyerTaxId: "TAX123",
         slipCount: 6,
         lastMonthYear: 2026,
         lastMonthMonth: 10,
@@ -151,23 +158,12 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
         baseInvoiceNumber: 100,
         minStep: 10,
         maxStep: 20,
-        fallbackExchangeRate: 82.15,
-        companyName: "Co",
-        companyAddress: "Co Addr",
-        pdfTitle: "Invoice",
-        pdfAuthor: "Author",
-        pdfCreator: "Creator",
-        pdfProducer: "Producer",
-        pdfSubject: "Contract",
       }).success,
     ).toBe(true);
     expect(
       invoiceSettingsSchema.safeParse({
         id: 1,
         candidateId: 1,
-        buyerCompany: "Buyer",
-        buyerAddress: "Buyer Addr",
-        buyerTaxId: "TAX123",
         slipCount: 6,
         lastMonthYear: 2026,
         lastMonthMonth: 10,
@@ -176,14 +172,6 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
         baseInvoiceNumber: 100,
         minStep: 50,
         maxStep: 10,
-        fallbackExchangeRate: 82.15,
-        companyName: "Co",
-        companyAddress: "Co Addr",
-        pdfTitle: "Invoice",
-        pdfAuthor: "Author",
-        pdfCreator: "Creator",
-        pdfProducer: "Producer",
-        pdfSubject: "Contract",
       }).success,
     ).toBe(false);
     expect(invoiceSlipUpdateSchema.safeParse({ id: 1, exchangeRate: -1 }).success).toBe(false);
@@ -199,8 +187,16 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
         issueDate: "September 30, 2026",
       }).success,
     ).toBe(true);
-    expect(taxhoaSettingsSchema.safeParse({ id: 1, candidateId: 1, joiningDate: "" }).success).toBe(
-      false,
-    );
+    expect(
+      taxhoaSettingsSchema.safeParse({
+        id: 1,
+        candidateId: 1,
+        offerDate: "June 05, 2025",
+        offerDeadline: "June 07, 2025",
+        joiningDate: "not-a-date",
+        relievingDate: "September 30, 2026",
+        issueDate: "September 30, 2026",
+      }).success,
+    ).toBe(false);
   });
 });

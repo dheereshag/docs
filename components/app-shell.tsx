@@ -6,7 +6,7 @@ import { Suspense } from "react";
 import { BankIcon, File01Icon, Home01Icon, Invoice01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Spinner } from "@/components/ui/spinner";
 
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Home01Icon },
@@ -19,7 +19,10 @@ function AppNav(): React.JSX.Element {
   const pathname = usePathname();
 
   return (
-    <nav className="flex flex-wrap items-center gap-1">
+    <nav
+      aria-label="Primary navigation"
+      className="flex w-full items-center gap-1 overflow-x-auto pb-0.5 sm:w-auto sm:pb-0"
+    >
       {NAV_ITEMS.map((item) => {
         const isActive = item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
         return (
@@ -43,21 +46,27 @@ export function AppShell({ children }: { children: React.ReactNode }): React.JSX
   return (
     <div className="min-h-screen bg-background text-foreground">
       <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <Link href="/" className="flex items-center gap-2.5 font-semibold tracking-tight">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2.5 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-6 sm:py-3">
+          <Link href="/" className="flex w-fit items-center gap-2.5 font-semibold tracking-tight">
             <span className="inline-flex size-8 items-center justify-center rounded-lg bg-primary text-xs font-bold text-primary-foreground">
               DS
             </span>
             <span>Document Studio</span>
           </Link>
 
-          <Suspense fallback={<Skeleton className="h-8 w-72" />}>
+          <Suspense
+            fallback={
+              <div className="flex h-8 items-center px-2">
+                <Spinner className="size-4 text-muted-foreground" />
+              </div>
+            }
+          >
             <AppNav />
           </Suspense>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-3 py-4 sm:px-6 sm:py-6">{children}</main>
     </div>
   );
 }

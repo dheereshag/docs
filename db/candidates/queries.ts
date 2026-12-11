@@ -1,6 +1,7 @@
 import { asc, eq } from "drizzle-orm";
 import { getStudioDb, type StudioDbClient } from "../index";
-import { candidates } from "./schema";
+import { candidates, type CandidateRow } from "./schema";
+import { deriveCandidateFullName } from "@/lib/candidates/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 
 export interface CandidateWithUsageDTO extends CandidateDTO {
@@ -11,8 +12,15 @@ export interface CandidateWithUsageDTO extends CandidateDTO {
   };
 }
 
+export function toCandidateDto(row: CandidateRow): CandidateDTO {
+  return {
+    ...row,
+    fullName: deriveCandidateFullName(row),
+  };
+}
+
 export function getAllCandidates(db: StudioDbClient = getStudioDb()): CandidateDTO[] {
-  return db.select().from(candidates).orderBy(asc(candidates.id)).all();
+  return db.select().from(candidates).orderBy(asc(candidates.id)).all().map(toCandidateDto);
 }
 
 export function getCandidateById(
@@ -20,7 +28,7 @@ export function getCandidateById(
   db: StudioDbClient = getStudioDb(),
 ): CandidateDTO | null {
   const [row] = db.select().from(candidates).where(eq(candidates.id, id)).limit(1).all();
-  return row ?? null;
+  return row ? toCandidateDto(row) : null;
 }
 
 export function getCandidatesWithUsage(
@@ -38,7 +46,7 @@ export function getCandidatesWithUsage(
     .sync();
 
   return rows.map(({ taxhoaSettings, invoiceSettings, banks, ...candidate }) => ({
-    ...candidate,
+    ...toCandidateDto(candidate),
     usage: {
       taxhoa: taxhoaSettings.length,
       invoices: invoiceSettings.length,

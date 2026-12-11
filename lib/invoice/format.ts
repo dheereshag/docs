@@ -1,3 +1,4 @@
+import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
 import type { GeneratedSlipDraft, SlipGeneratorInput } from "@/lib/types/invoice";
 import { pad2 } from "@/lib/utils";
 
@@ -45,8 +46,8 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
     baseInvoiceNumber,
     minStep,
     maxStep,
-    buyer,
-    fallbackExchangeRate,
+    buyer = INVOICE_FIXED.buyerCompany,
+    defaultExchangeRate = DEFAULT_OFFLINE_SEED_RATE,
     seed = "docs-ssot",
   } = input;
 
@@ -88,7 +89,7 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
       dueDate: `${dayPad}/${mPad}/${y}`,
       paymentDate: `${dayPad}/${mPad}/${y}`,
       dueDateIso: `${y}-${mPad}-${dayPad}`,
-      exchangeRate: fallbackExchangeRate,
+      exchangeRate: defaultExchangeRate,
       metadataDateIso: new Date(Date.UTC(y, m, 9, 1, 22, 31)).toISOString(),
     });
   }
@@ -96,25 +97,72 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
   return slips;
 }
 
-export async function fetchHistoricalExchangeRate(
-  dateStr: string,
-  fallbackRate = 82.15,
-): Promise<number> {
+async function fetchJsonWithTimeout(url: string, timeoutMs = 4000): Promise<unknown> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
-    const response = await fetch(`https://api.frankfurter.dev/v1/${dateStr}?base=USD&symbols=INR`, {
-      signal: controller.signal,
-    });
-    clearTimeout(timeoutId);
-    if (response.ok) {
-      const data = (await response.json()) as { rates?: { INR?: number } };
-      if (data?.rates?.INR) {
-        return Number(data.rates.INR);
-      }
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`HTTP ${response.status}`);
     }
-  } catch {
-    // Gracefully fall back when offline or timed out
+    return (await response.json()) as unknown;
+  } finally {
+    clearTimeout(timeoutId);
   }
-  return fallbackRate;
+}
+
+/**
+ * Fetches historical USD->INR exchange rate using a chained keyless API pipeline:
+ * 1. Frankfurter (ECB reference rates)
+ * 2. Fawazahmed0 Currency API via jsDelivr CDN (daily historical including weekends)
+ * 3. Fawazahmed0 Currency API via Cloudflare Pages mirror
+ */
+export async function fetchHistoricalExchangeRate(dateStr: string): Promise<number> {
+  const providers: Array<{ name: string; fetchRate: () => Promise<number | null> }> = [
+    {
+      name: "Frankfurter (ECB)",
+      fetchRate: async () => {
+        const data = (await fetchJsonWithTimeout(
+          `https://api.frankfurter.dev/v1/${dateStr}?base=USD&symbols=INR`,
+        )) as { rates?: { INR?: unknown } };
+        const rate = Number(data?.rates?.INR);
+        return Number.isFinite(rate) && rate > 0 ? rate : null;
+      },
+    },
+    {
+      name: "Currency API (jsDelivr)",
+      fetchRate: async () => {
+        const data = (await fetchJsonWithTimeout(
+          `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${dateStr}/v1/currencies/usd.json`,
+        )) as { usd?: { inr?: unknown } };
+        const rate = Number(data?.usd?.inr);
+        return Number.isFinite(rate) && rate > 0 ? rate : null;
+      },
+    },
+    {
+      name: "Currency API (Cloudflare Pages)",
+      fetchRate: async () => {
+        const data = (await fetchJsonWithTimeout(
+          `https://${dateStr}.currency-api.pages.dev/v1/currencies/usd.json`,
+        )) as { usd?: { inr?: unknown } };
+        const rate = Number(data?.usd?.inr);
+        return Number.isFinite(rate) && rate > 0 ? rate : null;
+      },
+    },
+  ];
+
+  const failures: string[] = [];
+  for (const provider of providers) {
+    try {
+      const rate = await provider.fetchRate();
+      if (rate !== null) {
+        return rate;
+      }
+      failures.push(`${provider.name}: invalid INR rate`);
+    } catch (err) {
+      failures.push(`${provider.name}: ${err instanceof Error ? err.message : "request failed"}`);
+    }
+  }
+
+  throw new Error(`Unable to fetch USD/INR exchange rate for ${dateStr}. (${failures.join("; ")})`);
 }

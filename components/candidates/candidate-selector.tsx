@@ -6,7 +6,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateFormModal } from "@/components/candidates/candidate-form-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import {
   Select,
   SelectContent,
@@ -26,12 +26,16 @@ export function CandidateSelector({
   onSelectCandidate,
   onCandidateUpserted,
   label = "Linked Candidate (FK)",
+  required,
+  error,
 }: {
   candidates: CandidateDTO[];
   selectedCandidateId: number;
   onSelectCandidate: (candidateId: number) => void;
   onCandidateUpserted?: (candidate: CandidateDTO) => void;
   label?: string;
+  required?: boolean;
+  error?: string;
 }): React.JSX.Element {
   const [modalMode, setModalMode] = useState<"edit" | "create" | null>(null);
 
@@ -47,16 +51,19 @@ export function CandidateSelector({
     [candidates],
   );
 
+  const hasError = Boolean(error);
+
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5">
-      <Field>
+    <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+      <Field data-invalid={hasError || undefined}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel htmlFor="candidate-fk-select">
+          <FieldLabel htmlFor="candidate-fk-select" required={required}>
             <HugeiconsIcon icon={User02Icon} className="size-3.5 text-primary" />
             <span>{label}</span>
           </FieldLabel>
           <div className="flex items-center gap-1">
             <Button
+              type="button"
               variant="ghost"
               size="xs"
               onClick={() => setModalMode("edit")}
@@ -65,7 +72,12 @@ export function CandidateSelector({
               <HugeiconsIcon icon={PencilEdit02Icon} data-icon="inline-start" />
               <span>Edit</span>
             </Button>
-            <Button variant="outline" size="xs" onClick={() => setModalMode("create")}>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => setModalMode("create")}
+            >
               <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
               <span>New</span>
             </Button>
@@ -79,7 +91,11 @@ export function CandidateSelector({
             if (val) onSelectCandidate(Number(val));
           }}
         >
-          <SelectTrigger id="candidate-fk-select" className="w-full">
+          <SelectTrigger
+            id="candidate-fk-select"
+            className="w-full"
+            aria-invalid={hasError || undefined}
+          >
             <SelectValue placeholder="Select a candidate" />
           </SelectTrigger>
           <SelectContent>
@@ -93,6 +109,7 @@ export function CandidateSelector({
             </SelectGroup>
           </SelectContent>
         </Select>
+        {error ? <FieldError>{error}</FieldError> : null}
       </Field>
 
       {selected ? (
@@ -106,7 +123,7 @@ export function CandidateSelector({
           <div>
             {selected.addressLine1}, {formatCandidateCityStatePin(selected)}
           </div>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <span>
               Role: <strong className="text-foreground">{selected.role}</strong>
             </span>

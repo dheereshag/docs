@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { InvoicesWorkspace } from "@/components/invoices-workspace";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-loader";
 import { getCachedAllCandidates, getCachedInvoicesData } from "@/db/cached";
 
 async function InvoicesContent(): Promise<React.JSX.Element> {
@@ -14,12 +14,7 @@ async function InvoicesContent(): Promise<React.JSX.Element> {
 export default function InvoicesPage(): React.JSX.Element {
   return (
     <Suspense
-      fallback={
-        <div className="grid gap-6 lg:grid-cols-12">
-          <Skeleton className="h-96 rounded-xl lg:col-span-5" />
-          <Skeleton className="h-96 rounded-xl lg:col-span-7" />
-        </div>
-      }
+      fallback={<PageSpinner label="Loading invoices workspace..." className="min-h-[60vh]" />}
     >
       <InvoicesContent />
     </Suspense>

@@ -1,14 +1,54 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeBankLedger, formatInrCurrency, formatStatementTimestamp } from "@/lib/bank/format";
 import {
+  collapseMultilineWhitespace,
+  collapseWhitespace,
+  deriveCandidateFullName,
+} from "@/lib/candidates/format";
+import {
+  fetchHistoricalExchangeRate,
   formatInrAmount,
   formatRateText,
   formatUsdFromInr,
   generateInvoiceSlipsDraft,
 } from "@/lib/invoice/format";
-import { formatSalaryInr } from "@/lib/taxhoa/format";
+import { formatSalaryInr, formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
 
 describe("module format and ledger helpers", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("derives fullName and collapses repeated whitespace cleanly", () => {
+    expect(collapseWhitespace("  Kaushlendra   Pratap   Singh  ")).toBe("Kaushlendra Pratap Singh");
+    expect(collapseMultilineWhitespace("  UPI /  123  \n\n  Ref   456  ")).toBe(
+      "UPI / 123\nRef 456",
+    );
+    expect(
+      deriveCandidateFullName({
+        firstName: "Kaushlendra",
+        middleName: "Pratap",
+        lastName: "Singh",
+      }),
+    ).toBe("Kaushlendra Pratap Singh");
+    expect(
+      deriveCandidateFullName({
+        firstName: "Jane",
+        middleName: "",
+        lastName: "Doe",
+      }),
+    ).toBe("Jane Doe");
+  });
+
+  it("parses and formats TaxHoa dates cleanly", () => {
+    const parsed = parseTaxhoaDate("June 05, 2025");
+    expect(parsed).toBeInstanceOf(Date);
+    if (parsed) {
+      expect(formatTaxhoaDate(parsed)).toBe("June 05, 2025");
+    }
+    expect(parseTaxhoaDate("not-a-date")).toBeUndefined();
+  });
+
   it("computes bank running balances and totals accurately", () => {
     const ledger = computeBankLedger(1000, [
       {
@@ -65,8 +105,6 @@ describe("module format and ledger helpers", () => {
       baseInvoiceNumber: 1074823,
       minStep: 35000,
       maxStep: 48000,
-      buyer: "Amoeba Global FZ LLC",
-      fallbackExchangeRate: 82.15,
       seed: "test-seed",
     });
 
@@ -75,6 +113,7 @@ describe("module format and ledger helpers", () => {
     expect(slips[1]?.dueDateIso).toBe("2026-09-05");
     expect(slips[2]?.dueDateIso).toBe("2026-10-05");
     expect(slips[2]?.invoiceNo).toBe("ONTOP1074823");
+    expect(slips[0]?.buyer).toBe("Amoeba Global FZ LLC");
 
     expect(
       generateInvoiceSlipsDraft({
@@ -86,8 +125,6 @@ describe("module format and ledger helpers", () => {
         baseInvoiceNumber: 1074823,
         minStep: 35000,
         maxStep: 48000,
-        buyer: "Amoeba Global FZ LLC",
-        fallbackExchangeRate: 82.15,
       }),
     ).toEqual([]);
 
@@ -100,11 +137,38 @@ describe("module format and ledger helpers", () => {
       baseInvoiceNumber: 1074823,
       minStep: 35000,
       maxStep: 48000,
-      buyer: "Amoeba Global FZ LLC",
-      fallbackExchangeRate: 82.15,
       seed: "clamp-test",
     });
     expect(clamped.map((s) => s.dueDateIso)).toEqual(["2026-02-28", "2026-03-31", "2026-04-30"]);
     expect(clamped.map((s) => s.dueDate)).toEqual(["28/02/2026", "31/03/2026", "30/04/2026"]);
+  });
+
+  it("chains historical FX APIs (Frankfurter -> Fawazahmed0 jsDelivr -> Cloudflare Pages) and fails if all fail", async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockRejectedValueOnce(new Error("Frankfurter down"))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ usd: { inr: 83.91 } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+
+    await expect(fetchHistoricalExchangeRate("2026-10-05")).resolves.toBe(83.91);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0]?.[0]).toContain("api.frankfurter.dev");
+    expect(fetchMock.mock.calls[1]?.[0]).toContain(
+      "cdn.jsdelivr.net/npm/@fawazahmed0/currency-api",
+    );
+
+    fetchMock.mockReset();
+    fetchMock
+      .mockRejectedValueOnce(new Error("Frankfurter down"))
+      .mockResolvedValueOnce(new Response("Not Found", { status: 404 }))
+      .mockResolvedValueOnce(new Response("Unavailable", { status: 503 }));
+
+    await expect(fetchHistoricalExchangeRate("2026-10-05")).rejects.toThrow(
+      "Unable to fetch USD/INR exchange rate for 2026-10-05",
+    );
   });
 });

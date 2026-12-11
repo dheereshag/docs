@@ -1,4 +1,5 @@
 import { getStudioDb, type StudioDbClient } from "../index";
+import { toCandidateDto } from "../candidates/queries";
 import type { BankDTO } from "@/lib/types/bank";
 
 export function getAllBanks(db: StudioDbClient = getStudioDb()): BankDTO[] {
@@ -13,7 +14,9 @@ export function getAllBanks(db: StudioDbClient = getStudioDb()): BankDTO[] {
     .sync();
 
   return rows.flatMap((row) =>
-    row.candidate ? [{ ...row, candidate: row.candidate, transactions: row.transactions }] : [],
+    row.candidate
+      ? [{ ...row, candidate: toCandidateDto(row.candidate), transactions: row.transactions }]
+      : [],
   );
 }
 
@@ -34,7 +37,7 @@ export function getBankBySlug(slug: string, db: StudioDbClient = getStudioDb()):
 
   return {
     ...row,
-    candidate: row.candidate,
+    candidate: toCandidateDto(row.candidate),
     transactions: row.transactions,
   };
 }

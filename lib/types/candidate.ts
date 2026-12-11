@@ -1,7 +1,10 @@
 export interface CandidateDTO {
   id: number;
-  fullName: string;
   firstName: string;
+  middleName: string;
+  lastName: string;
+  /** Derived dynamically from firstName + middleName + lastName */
+  fullName: string;
   role: string;
   addressLine1: string;
   city: string;

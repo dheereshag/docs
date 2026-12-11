@@ -1,8 +1,9 @@
 export const STUDIO_SCHEMA_SQL = `
   CREATE TABLE candidates (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    full_name TEXT NOT NULL,
     first_name TEXT NOT NULL,
+    middle_name TEXT NOT NULL DEFAULT '',
+    last_name TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL,
     address_line_1 TEXT NOT NULL,
     city TEXT NOT NULL,
@@ -46,9 +47,6 @@ export const STUDIO_SCHEMA_SQL = `
   CREATE TABLE invoice_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
-    buyer_company TEXT NOT NULL,
-    buyer_address TEXT NOT NULL,
-    buyer_tax_id TEXT NOT NULL,
     slip_count INTEGER NOT NULL DEFAULT 6,
     last_month_year INTEGER NOT NULL,
     last_month_month INTEGER NOT NULL,
@@ -56,15 +54,7 @@ export const STUDIO_SCHEMA_SQL = `
     prefix TEXT NOT NULL DEFAULT 'ONTOP',
     base_invoice_number INTEGER NOT NULL,
     min_step INTEGER NOT NULL DEFAULT 35000,
-    max_step INTEGER NOT NULL DEFAULT 48000,
-    fallback_exchange_rate REAL NOT NULL DEFAULT 82.15,
-    company_name TEXT NOT NULL,
-    company_address TEXT NOT NULL,
-    pdf_title TEXT NOT NULL,
-    pdf_author TEXT NOT NULL,
-    pdf_creator TEXT NOT NULL,
-    pdf_producer TEXT NOT NULL,
-    pdf_subject TEXT NOT NULL
+    max_step INTEGER NOT NULL DEFAULT 48000
   );
 
   CREATE TABLE invoices (

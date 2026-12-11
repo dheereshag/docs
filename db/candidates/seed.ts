@@ -3,8 +3,9 @@ import { getStudioDb, type StudioDbOrTx } from "../index";
 import { candidates, type CandidateRow } from "./schema";
 
 export const DEFAULT_CANDIDATE_SEED = {
-  fullName: "Kaushlendra Pratap Singh",
   firstName: "Kaushlendra",
+  middleName: "Pratap",
+  lastName: "Singh",
   role: "Software Engineer",
   addressLine1: "Bankasiya Shivratana Singh, Bankasiya",
   city: "Gonda",

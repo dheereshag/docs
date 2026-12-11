@@ -1,7 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BanksDirectory } from "@/components/banks-directory";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-loader";
 import { getCachedAllBanks, getCachedAllCandidates } from "@/db/cached";
 
 async function BanksContent(): Promise<React.JSX.Element> {
@@ -13,7 +13,7 @@ async function BanksContent(): Promise<React.JSX.Element> {
 
 export default function BanksPage(): React.JSX.Element {
   return (
-    <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+    <Suspense fallback={<PageSpinner label="Loading bank suites..." className="min-h-[60vh]" />}>
       <BanksContent />
     </Suspense>
   );

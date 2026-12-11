@@ -68,7 +68,7 @@ export function buildInvoicePdf(params: {
   const buyerLines = [
     settings.buyerCompany,
     ...doc.splitTextToSize(settings.buyerAddress, contentWidth * 0.27),
-    `Tax ID:${settings.buyerTaxId}`,
+    `Tax ID: ${settings.buyerTaxId}`,
   ];
   for (const line of buyerLines) {
     doc.text(line, col2X, buyerY);

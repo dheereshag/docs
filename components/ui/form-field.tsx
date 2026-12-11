@@ -14,8 +14,7 @@ interface BaseFieldProps {
   containerClassName?: string;
 }
 
-export interface FormFieldProps
-  extends BaseFieldProps, Omit<React.InputHTMLAttributes<HTMLInputElement>, "id"> {}
+export interface FormFieldProps extends BaseFieldProps, Omit<React.ComponentProps<"input">, "id"> {}
 
 export function FormField({
   id,
@@ -25,6 +24,7 @@ export function FormField({
   rightHint,
   containerClassName,
   className,
+  required,
   ...props
 }: FormFieldProps): React.JSX.Element {
   const errorId = `${id}-error`;
@@ -33,11 +33,14 @@ export function FormField({
   return (
     <Field data-invalid={hasError || undefined} className={containerClassName}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldLabel htmlFor={id} required={required}>
+          {label}
+        </FieldLabel>
         {rightHint ? <span className="text-xs text-muted-foreground">{rightHint}</span> : null}
       </div>
       <Input
         id={id}
+        required={required}
         aria-invalid={hasError || undefined}
         aria-describedby={hasError ? errorId : undefined}
         className={className}
@@ -50,7 +53,7 @@ export function FormField({
 }
 
 export interface TextareaFieldProps
-  extends BaseFieldProps, Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "id"> {}
+  extends BaseFieldProps, Omit<React.ComponentProps<"textarea">, "id"> {}
 
 export function TextareaField({
   id,
@@ -60,6 +63,7 @@ export function TextareaField({
   rightHint,
   containerClassName,
   className,
+  required,
   ...props
 }: TextareaFieldProps): React.JSX.Element {
   const errorId = `${id}-error`;
@@ -68,11 +72,14 @@ export function TextareaField({
   return (
     <Field data-invalid={hasError || undefined} className={containerClassName}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <FieldLabel htmlFor={id} required={required}>
+          {label}
+        </FieldLabel>
         {rightHint ? <span className="text-xs text-muted-foreground">{rightHint}</span> : null}
       </div>
       <Textarea
         id={id}
+        required={required}
         aria-invalid={hasError || undefined}
         aria-describedby={hasError ? errorId : undefined}
         className={className}

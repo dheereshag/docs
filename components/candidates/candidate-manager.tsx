@@ -62,6 +62,8 @@ export function CandidateManager({
         </CardDescription>
         <CardAction>
           <Button
+            type="button"
+            size="sm"
             onClick={() => {
               setEditing(null);
               setModalOpen(true);
@@ -73,7 +75,7 @@ export function CandidateManager({
         </CardAction>
       </CardHeader>
 
-      <CardContent className="flex flex-col gap-4">
+      <CardContent className="flex flex-col gap-3">
         <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
         <div className="grid gap-3 md:grid-cols-2">
@@ -85,12 +87,12 @@ export function CandidateManager({
             return (
               <div
                 key={candidate.id}
-                className="flex flex-col justify-between gap-3 rounded-xl border bg-muted/40 p-4"
+                className="flex flex-col justify-between gap-2.5 rounded-xl border bg-muted/40 p-3.5"
               >
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <span className="font-semibold text-foreground">{candidate.fullName}</span>
                         <Badge variant="outline" className="font-mono">
                           #{candidate.id}
@@ -122,6 +124,7 @@ export function CandidateManager({
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Button
+                      type="button"
                       variant="outline"
                       size="sm"
                       onClick={() => {
@@ -133,6 +136,7 @@ export function CandidateManager({
                       <span>Edit</span>
                     </Button>
                     <Button
+                      type="button"
                       variant="ghost"
                       size="icon-sm"
                       aria-label={`Delete ${candidate.fullName}`}

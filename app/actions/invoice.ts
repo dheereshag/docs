@@ -9,6 +9,7 @@ import {
   isSqliteForeignKeyError,
   parseSchemaInput,
 } from "@/lib/actions/helpers";
+import { INVOICE_FIXED } from "@/lib/invoice/constants";
 import { fetchHistoricalExchangeRate, generateInvoiceSlipsDraft } from "@/lib/invoice/format";
 import { invoiceSettingsSchema, invoiceSlipUpdateSchema } from "@/lib/validators/invoice";
 
@@ -28,6 +29,42 @@ export async function updateInvoiceSettingsAction(
   const db = getStudioDb();
   const { id, ...fields } = parsed.data;
 
+  let drafts: ReturnType<typeof generateInvoiceSlipsDraft> | null = null;
+  if (regenerateSlips) {
+    drafts = generateInvoiceSlipsDraft({
+      count: parsed.data.slipCount,
+      endYear: parsed.data.lastMonthYear,
+      endMonth: parsed.data.lastMonthMonth,
+      dueDay: parsed.data.lastMonthDay,
+      prefix: parsed.data.prefix,
+      baseInvoiceNumber: parsed.data.baseInvoiceNumber,
+      minStep: parsed.data.minStep,
+      maxStep: parsed.data.maxStep,
+      buyer: INVOICE_FIXED.buyerCompany,
+      seed: "docs-ssot",
+    });
+
+    try {
+      const rates = await Promise.all(
+        drafts.map((draft) => fetchHistoricalExchangeRate(draft.dueDateIso)),
+      );
+      drafts.forEach((draft, idx) => {
+        const rate = rates[idx];
+        if (rate !== undefined) {
+          draft.exchangeRate = rate;
+        }
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Failed to fetch live historical FX rates for regenerated slips.",
+      };
+    }
+  }
+
   try {
     const updated = db.transaction((tx) => {
       const info = tx.update(invoiceSettings).set(fields).where(eq(invoiceSettings.id, id)).run();
@@ -35,32 +72,13 @@ export async function updateInvoiceSettingsAction(
         return false;
       }
 
-      if (regenerateSlips) {
-        const drafts = generateInvoiceSlipsDraft({
-          count: parsed.data.slipCount,
-          endYear: parsed.data.lastMonthYear,
-          endMonth: parsed.data.lastMonthMonth,
-          dueDay: parsed.data.lastMonthDay,
-          prefix: parsed.data.prefix,
-          baseInvoiceNumber: parsed.data.baseInvoiceNumber,
-          minStep: parsed.data.minStep,
-          maxStep: parsed.data.maxStep,
-          buyer: parsed.data.buyerCompany,
-          fallbackExchangeRate: parsed.data.fallbackExchangeRate,
-          seed: "docs-ssot",
-        });
-
+      if (drafts) {
         tx.delete(invoices).where(eq(invoices.settingsId, id)).run();
         if (drafts.length > 0) {
           tx.insert(invoices)
             .values(drafts.map((d) => ({ settingsId: id, ...d })))
             .run();
         }
-      } else {
-        tx.update(invoices)
-          .set({ buyer: parsed.data.buyerCompany })
-          .where(eq(invoices.settingsId, id))
-          .run();
       }
       return true;
     });
@@ -91,23 +109,32 @@ export async function syncInvoiceFxRatesAction(): Promise<InvoiceActionResult> {
   }
 
   const rows = db.select().from(invoices).where(eq(invoices.settingsId, settings.id)).all();
-  const fallback = settings.fallbackExchangeRate;
+  if (rows.length === 0) {
+    return { ok: true, updatedCount: 0 };
+  }
 
-  const updates = await Promise.all(
-    rows.map(async (row) => ({
-      id: row.id,
-      rate: await fetchHistoricalExchangeRate(row.dueDateIso, row.exchangeRate || fallback),
-    })),
-  );
+  try {
+    const updates = await Promise.all(
+      rows.map(async (row) => ({
+        id: row.id,
+        rate: await fetchHistoricalExchangeRate(row.dueDateIso),
+      })),
+    );
 
-  db.transaction((tx) => {
-    for (const item of updates) {
-      tx.update(invoices).set({ exchangeRate: item.rate }).where(eq(invoices.id, item.id)).run();
-    }
-  });
+    db.transaction((tx) => {
+      for (const item of updates) {
+        tx.update(invoices).set({ exchangeRate: item.rate }).where(eq(invoices.id, item.id)).run();
+      }
+    });
 
-  revalidatePath("/invoices");
-  return { ok: true, updatedCount: updates.length };
+    revalidatePath("/invoices");
+    return { ok: true, updatedCount: updates.length };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : "Failed to sync FX rates from currency APIs.",
+    };
+  }
 }
 
 export async function updateInvoiceSlipAction(input: unknown): Promise<InvoiceActionResult> {

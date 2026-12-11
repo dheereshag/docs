@@ -13,7 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-loader";
 import { getCachedCandidatesWithUsage } from "@/db/cached";
 
 const MODULES = [
@@ -28,7 +28,7 @@ const MODULES = [
   {
     href: "/invoices",
     title: "Contractor Invoices",
-    description: "Monthly contractor invoice slips with ECB historical FX sync",
+    description: "Monthly contractor invoice slips with historical FX sync",
     tableName: "invoice_settings",
     icon: Invoice01Icon,
     highlights: ["Linked via candidate_id FK", "Batch & single jsPDF exports"],
@@ -51,8 +51,8 @@ async function CandidatesSection(): Promise<React.JSX.Element> {
 
 export default function HomePage(): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-6">
-      <div className="rounded-xl border bg-card p-6">
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="rounded-xl border bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h1 className="text-2xl font-semibold tracking-tight">Document Studio</h1>
           <Badge variant="secondary" className="font-mono">
@@ -96,7 +96,7 @@ export default function HomePage(): React.JSX.Element {
         ))}
       </div>
 
-      <Suspense fallback={<Skeleton className="h-64 w-full rounded-xl" />}>
+      <Suspense fallback={<PageSpinner label="Loading candidates..." className="min-h-56" />}>
         <CandidatesSection />
       </Suspense>
     </div>

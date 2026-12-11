@@ -7,6 +7,7 @@ import { insertInvoiceSeedRows, prepareInvoiceSeedRates } from "./invoice/seed";
 import { invoiceSettings, invoices } from "./invoice/schema";
 import { seedTaxhoaDatabase } from "./taxhoa/seed";
 import { taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
+import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
 import { generateInvoiceSlipsDraft } from "@/lib/invoice/format";
 
 export async function seedStudioDatabase(
@@ -31,11 +32,11 @@ export async function seedStudioDatabase(
       baseInvoiceNumber: 1074823,
       minStep: 35000,
       maxStep: 48000,
-      buyer: "Amoeba Global FZ LLC",
-      fallbackExchangeRate: 82.15,
+      buyer: INVOICE_FIXED.buyerCompany,
+      defaultExchangeRate: DEFAULT_OFFLINE_SEED_RATE,
       seed: "docs-ssot",
     });
-    await prepareInvoiceSeedRates(prefetchedDrafts, 82.15, fetchFx);
+    await prepareInvoiceSeedRates(prefetchedDrafts, fetchFx);
   }
 
   return db.transaction((tx) => {

@@ -96,7 +96,10 @@ function DialogFooter({
     >
       {children}
       {showCloseButton && (
-        <DialogPrimitive.Close render={<Button variant="outline" />}>Close</DialogPrimitive.Close>
+        <DialogPrimitive.Close render={<Button variant="outline" />}>
+          <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
+          <span>Close</span>
+        </DialogPrimitive.Close>
       )}
     </div>
   );

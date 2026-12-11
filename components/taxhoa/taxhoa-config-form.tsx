@@ -1,7 +1,15 @@
 "use client";
 
 import { useMemo } from "react";
-import { Calendar03Icon, RotateLeft01Icon, User02Icon } from "@hugeicons/core-free-icons";
+import { Controller, type Control, type FieldErrors } from "react-hook-form";
+import {
+  ArrowDown01Icon,
+  ArrowUp01Icon,
+  Calendar03Icon,
+  FloppyDiskIcon,
+  RotateLeft01Icon,
+  User02Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
 import {
@@ -21,20 +29,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
-import { FormField } from "@/components/ui/form-field";
+import { RhfDatePickerField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
-
-export interface TaxhoaFormState {
-  candidateId: number;
-  offerDate: string;
-  offerDeadline: string;
-  joiningDate: string;
-  relievingDate: string;
-  issueDate: string;
-}
+import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 export type TaxhoaSectionKey = "candidate" | "dates";
 
@@ -50,28 +51,28 @@ export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
 const ALL_SECTIONS: TaxhoaSectionKey[] = ["candidate", "dates"];
 
 export function TaxhoaConfigForm({
-  form,
+  control,
+  errors,
+  watchedDates,
   candidates,
   selectedCandidate,
   isDirty,
   saving,
   openSections,
-  fieldErrors,
   onChangeOpenSections,
-  onUpdateField,
   onCandidateUpserted,
   onReset,
   onSubmit,
 }: {
-  form: TaxhoaFormState;
+  control: Control<TaxhoaSettingsFormValues>;
+  errors: FieldErrors<TaxhoaSettingsFormValues>;
+  watchedDates: { joiningDate: string; relievingDate: string };
   candidates: CandidateDTO[];
   selectedCandidate: CandidateDTO;
   isDirty: boolean;
   saving: boolean;
   openSections: TaxhoaSectionKey[];
-  fieldErrors: Record<string, string>;
   onChangeOpenSections: (sections: TaxhoaSectionKey[]) => void;
-  onUpdateField: <K extends keyof TaxhoaFormState>(key: K, value: TaxhoaFormState[K]) => void;
   onCandidateUpserted: (candidate: CandidateDTO) => void;
   onReset: () => void;
   onSubmit: (e: React.FormEvent) => void;
@@ -83,12 +84,12 @@ export function TaxhoaConfigForm({
       candidate: 0,
       dates: 0,
     };
-    for (const key of Object.keys(fieldErrors)) {
+    for (const key of Object.keys(errors)) {
       const section = TAXHOA_FIELD_TO_SECTION[key];
       if (section) counts[section] += 1;
     }
     return counts;
-  }, [fieldErrors]);
+  }, [errors]);
 
   return (
     <Card className="lg:col-span-5">
@@ -96,18 +97,22 @@ export function TaxhoaConfigForm({
         <CardTitle className="text-lg font-semibold tracking-tight">Letter Configuration</CardTitle>
         <CardDescription>
           Linked via <code className="font-mono">candidate_id</code> in{" "}
-          <code className="font-mono">data/studio.db</code>
+          <code className="font-mono">data/studio.db</code>. Fields marked{" "}
+          <span className="text-destructive">*</span> are required.
         </CardDescription>
-        <CardAction className="flex items-center gap-2">
-          <Badge variant={isDirty ? "default" : "secondary"}>
-            {isDirty ? "Unsaved edits" : "Synced"}
-          </Badge>
+        <CardAction className="flex flex-wrap items-center gap-2">
+          <FormDirtyBadge isDirty={isDirty} />
           <Button
+            type="button"
             variant="ghost"
             size="xs"
             onClick={() => onChangeOpenSections(allOpen ? [] : ALL_SECTIONS)}
           >
-            {allOpen ? "Collapse all" : "Expand all"}
+            <HugeiconsIcon
+              icon={allOpen ? ArrowUp01Icon : ArrowDown01Icon}
+              data-icon="inline-start"
+            />
+            <span>{allOpen ? "Collapse all" : "Expand all"}</span>
           </Button>
         </CardAction>
       </CardHeader>
@@ -120,7 +125,7 @@ export function TaxhoaConfigForm({
             onValueChange={(next) => onChangeOpenSections(next as TaxhoaSectionKey[])}
           >
             <AccordionItem value="candidate" className="px-4">
-              <AccordionTrigger className="py-3.5 hover:no-underline">
+              <AccordionTrigger className="py-3 hover:no-underline">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                     <HugeiconsIcon icon={User02Icon} className="size-4" />
@@ -142,17 +147,25 @@ export function TaxhoaConfigForm({
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <CandidateSelector
-                  candidates={candidates}
-                  selectedCandidateId={form.candidateId}
-                  onSelectCandidate={(id) => onUpdateField("candidateId", id)}
-                  onCandidateUpserted={onCandidateUpserted}
+                <Controller
+                  control={control}
+                  name="candidateId"
+                  render={({ field, fieldState }) => (
+                    <CandidateSelector
+                      candidates={candidates}
+                      selectedCandidateId={field.value}
+                      onSelectCandidate={field.onChange}
+                      onCandidateUpserted={onCandidateUpserted}
+                      required
+                      error={fieldState.error?.message}
+                    />
+                  )}
                 />
               </AccordionContent>
             </AccordionItem>
 
             <AccordionItem value="dates" className="px-4">
-              <AccordionTrigger className="py-3.5 hover:no-underline">
+              <AccordionTrigger className="py-3 hover:no-underline">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                     <HugeiconsIcon icon={Calendar03Icon} className="size-4" />
@@ -167,47 +180,47 @@ export function TaxhoaConfigForm({
                       ) : null}
                     </div>
                     <p className="truncate text-xs font-normal text-muted-foreground">
-                      {form.joiningDate} &rarr; {form.relievingDate}
+                      {watchedDates.joiningDate} &rarr; {watchedDates.relievingDate}
                     </p>
                   </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                  <FormField
+                  <RhfDatePickerField
+                    control={control}
+                    name="offerDate"
                     id="th-offer"
                     label="Offer Date"
-                    value={form.offerDate}
-                    onChange={(e) => onUpdateField("offerDate", e.target.value)}
-                    error={fieldErrors.offerDate}
+                    required
                   />
-                  <FormField
+                  <RhfDatePickerField
+                    control={control}
+                    name="offerDeadline"
                     id="th-deadline"
                     label="Offer Deadline"
-                    value={form.offerDeadline}
-                    onChange={(e) => onUpdateField("offerDeadline", e.target.value)}
-                    error={fieldErrors.offerDeadline}
+                    required
                   />
-                  <FormField
+                  <RhfDatePickerField
+                    control={control}
+                    name="joiningDate"
                     id="th-join"
                     label="Joining Date"
-                    value={form.joiningDate}
-                    onChange={(e) => onUpdateField("joiningDate", e.target.value)}
-                    error={fieldErrors.joiningDate}
+                    required
                   />
-                  <FormField
+                  <RhfDatePickerField
+                    control={control}
+                    name="relievingDate"
                     id="th-relieve"
                     label="Relieving Date"
-                    value={form.relievingDate}
-                    onChange={(e) => onUpdateField("relievingDate", e.target.value)}
-                    error={fieldErrors.relievingDate}
+                    required
                   />
-                  <FormField
+                  <RhfDatePickerField
+                    control={control}
+                    name="issueDate"
                     id="th-issue"
                     label="Letter Issue Date"
-                    value={form.issueDate}
-                    onChange={(e) => onUpdateField("issueDate", e.target.value)}
-                    error={fieldErrors.issueDate}
+                    required
                     containerClassName="sm:col-span-2"
                   />
                 </FieldGroup>
@@ -216,13 +229,23 @@ export function TaxhoaConfigForm({
           </Accordion>
         </CardContent>
 
-        <CardFooter className="justify-between gap-3">
-          <Button variant="ghost" size="sm" onClick={onReset} disabled={!isDirty || saving}>
+        <CardFooter className="flex-wrap justify-between gap-2.5">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            onClick={onReset}
+            disabled={!isDirty || saving}
+          >
             <HugeiconsIcon icon={RotateLeft01Icon} data-icon="inline-start" />
             <span>Reset</span>
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? <Spinner data-icon="inline-start" /> : null}
+          <Button type="submit" disabled={!isDirty || saving}>
+            {saving ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <HugeiconsIcon icon={FloppyDiskIcon} data-icon="inline-start" />
+            )}
             <span>{saving ? "Saving..." : "Save TaxHoa Settings"}</span>
           </Button>
         </CardFooter>

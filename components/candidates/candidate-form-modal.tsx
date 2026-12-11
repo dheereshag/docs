@@ -1,7 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
+import {
+  Cancel01Icon,
+  FloppyDiskIcon,
+  PlusSignIcon,
+  RotateLeft01Icon,
+} from "@hugeicons/core-free-icons";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { upsertCandidateAction } from "@/app/actions/candidate";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -11,38 +21,30 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
-import { FormField } from "@/components/ui/form-field";
+import { RhfNumberField, RhfTextField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
+import { deriveCandidateFullName } from "@/lib/candidates/format";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
-import { candidateSchema } from "@/lib/validators/candidate";
+import { candidateSchema, type CandidateFormValues } from "@/lib/validators/candidate";
 
-interface CandidateFormState {
-  fullName: string;
-  firstName: string;
-  role: string;
-  addressLine1: string;
-  city: string;
-  state: string;
-  pinCode: string;
-  taxId: string;
-  monthlyCompensationInr: string;
-}
-
-function toInitialState(candidate?: CandidateDTO | null): CandidateFormState {
+function toDefaultValues(candidate?: CandidateDTO | null): CandidateFormValues {
   return {
-    fullName: candidate?.fullName ?? "",
+    ...(candidate?.id ? { id: candidate.id } : {}),
     firstName: candidate?.firstName ?? "",
+    middleName: candidate?.middleName ?? "",
+    lastName: candidate?.lastName ?? "",
     role: candidate?.role ?? "",
     addressLine1: candidate?.addressLine1 ?? "",
     city: candidate?.city ?? "",
     state: candidate?.state ?? "",
     pinCode: candidate?.pinCode ?? "",
     taxId: candidate?.taxId ?? "",
-    monthlyCompensationInr: candidate ? String(candidate.monthlyCompensationInr) : "92000",
+    monthlyCompensationInr: candidate?.monthlyCompensationInr ?? 92000,
   };
 }
 
@@ -57,68 +59,49 @@ export function CandidateFormModal({
   onClose: () => void;
   onSaved: (candidate: CandidateDTO) => void;
 }): React.JSX.Element {
-  const [form, setForm] = useState<CandidateFormState>(() => toInitialState(candidate));
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const { pending, errorMsg, setErrorMsg, clearMessages, run } = useAsyncAction();
+  const { pending, errorMsg, clearMessages, run } = useAsyncAction();
+
+  const form = useForm<CandidateFormValues>({
+    resolver: zodResolver(candidateSchema),
+    defaultValues: toDefaultValues(candidate),
+    mode: "onTouched",
+  });
+
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty },
+  } = form;
 
   useEffect(() => {
     if (open) {
-      setForm(toInitialState(candidate));
-      setFieldErrors({});
+      reset(toDefaultValues(candidate));
       clearMessages();
     }
-  }, [open, candidate, clearMessages]);
+  }, [open, candidate, reset, clearMessages]);
 
-  function updateField<K extends keyof CandidateFormState>(
-    key: K,
-    value: CandidateFormState[K],
-  ): void {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setFieldErrors((prev) => {
-      if (!prev[key]) return prev;
-      const next = { ...prev };
-      delete next[key];
-      return next;
-    });
-  }
+  const [firstName, middleName, lastName, monthlyComp] = useWatch({
+    control,
+    name: ["firstName", "middleName", "lastName", "monthlyCompensationInr"],
+  });
 
-  const parsedComp = Number(form.monthlyCompensationInr);
+  const derivedFullName = deriveCandidateFullName({
+    firstName: firstName ?? "",
+    middleName: middleName ?? "",
+    lastName: lastName ?? "",
+  });
+
   const previewComp =
-    Number.isFinite(parsedComp) && parsedComp > 0 ? formatSalaryInr(parsedComp) : "—";
+    typeof monthlyComp === "number" && Number.isFinite(monthlyComp) && monthlyComp > 0
+      ? formatSalaryInr(monthlyComp)
+      : "—";
 
-  async function handleSubmit(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
+  const isEditing = Boolean(candidate?.id);
+
+  async function onSubmit(values: CandidateFormValues): Promise<void> {
     clearMessages();
-
-    const payload = {
-      ...(candidate?.id ? { id: candidate.id } : {}),
-      fullName: form.fullName,
-      firstName: form.firstName,
-      role: form.role,
-      addressLine1: form.addressLine1,
-      city: form.city,
-      state: form.state,
-      pinCode: form.pinCode,
-      taxId: form.taxId,
-      monthlyCompensationInr:
-        form.monthlyCompensationInr.trim() === ""
-          ? Number.NaN
-          : Number(form.monthlyCompensationInr),
-    };
-
-    const parsed = candidateSchema.safeParse(payload);
-    if (!parsed.success) {
-      const nextErrors: Record<string, string> = {};
-      for (const issue of parsed.error.issues) {
-        const key = String(issue.path[0] ?? "form");
-        if (!nextErrors[key]) nextErrors[key] = issue.message;
-      }
-      setFieldErrors(nextErrors);
-      setErrorMsg(parsed.error.issues[0]?.message ?? "Please review highlighted candidate fields.");
-      return;
-    }
-
-    const res = await run(() => upsertCandidateAction(payload), {
+    const res = await run(() => upsertCandidateAction(values), {
       fallbackError: "Failed to save candidate.",
     });
     if (res?.ok && res.candidate) {
@@ -129,88 +112,102 @@ export function CandidateFormModal({
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => (!nextOpen ? onClose() : undefined)}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>
-            {candidate ? `Edit Candidate: ${candidate.fullName}` : "New Candidate Profile"}
-          </DialogTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
+            <DialogTitle>
+              {candidate ? `Edit Candidate: ${candidate.fullName}` : "New Candidate Profile"}
+            </DialogTitle>
+            <FormDirtyBadge
+              isDirty={isDirty}
+              dirtyLabel="Unsaved edits"
+              cleanLabel={isEditing ? "Synced" : "Draft"}
+            />
+          </div>
           <DialogDescription>
             Stored once in <code className="font-mono">candidates</code> and shared across TaxHoa,
-            Invoices, and Banks.
+            Invoices, and Banks. Fields marked <span className="text-destructive">*</span> are
+            required.
           </DialogDescription>
         </DialogHeader>
 
         <StatusBanner errorMsg={errorMsg} />
 
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <FieldGroup className="grid gap-3 sm:grid-cols-2">
-            <FormField
-              id="cand-fullname"
-              label="Full Name"
-              value={form.fullName}
-              onChange={(e) => updateField("fullName", e.target.value)}
-              error={fieldErrors.fullName}
-              containerClassName="sm:col-span-2"
-            />
-            <FormField
+        <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+            <span className="text-muted-foreground">Derived Full Name</span>
+            <Badge variant="outline" className="font-medium">
+              {derivedFullName || "Enter first and last name"}
+            </Badge>
+          </div>
+
+          <FieldGroup className="grid gap-3 sm:grid-cols-3">
+            <RhfTextField
+              control={control}
+              name="firstName"
               id="cand-firstname"
               label="First Name"
-              value={form.firstName}
-              onChange={(e) => updateField("firstName", e.target.value)}
-              error={fieldErrors.firstName}
+              placeholder="Kaushlendra"
+              required
             />
-            <FormField
+            <RhfTextField
+              control={control}
+              name="middleName"
+              id="cand-middlename"
+              label="Middle Name"
+              placeholder="Optional"
+            />
+            <RhfTextField
+              control={control}
+              name="lastName"
+              id="cand-lastname"
+              label="Last Name"
+              placeholder="Singh"
+              required
+            />
+          </FieldGroup>
+
+          <FieldGroup className="grid gap-3 sm:grid-cols-2">
+            <RhfTextField
+              control={control}
+              name="role"
               id="cand-role"
               label="Role / Scope"
-              value={form.role}
-              onChange={(e) => updateField("role", e.target.value)}
-              error={fieldErrors.role}
-            />
-            <FormField
-              id="cand-addr"
-              label="Address Line 1"
-              value={form.addressLine1}
-              onChange={(e) => updateField("addressLine1", e.target.value)}
-              error={fieldErrors.addressLine1}
+              required
               containerClassName="sm:col-span-2"
             />
-            <FormField
-              id="cand-city"
-              label="City"
-              value={form.city}
-              onChange={(e) => updateField("city", e.target.value)}
-              error={fieldErrors.city}
+            <RhfTextField
+              control={control}
+              name="addressLine1"
+              id="cand-addr"
+              label="Address Line 1"
+              required
+              containerClassName="sm:col-span-2"
             />
-            <FormField
-              id="cand-state"
-              label="State"
-              value={form.state}
-              onChange={(e) => updateField("state", e.target.value)}
-              error={fieldErrors.state}
-            />
-            <FormField
+            <RhfTextField control={control} name="city" id="cand-city" label="City" required />
+            <RhfTextField control={control} name="state" id="cand-state" label="State" required />
+            <RhfTextField
+              control={control}
+              name="pinCode"
               id="cand-pin"
               label="PIN Code"
-              value={form.pinCode}
-              onChange={(e) => updateField("pinCode", e.target.value)}
-              error={fieldErrors.pinCode}
+              required
             />
-            <FormField
+            <RhfTextField
+              control={control}
+              name="taxId"
               id="cand-taxid"
               label="Tax ID / PAN"
-              value={form.taxId}
-              onChange={(e) => updateField("taxId", e.target.value)}
-              error={fieldErrors.taxId}
+              required
             />
-            <FormField
+            <RhfNumberField
+              control={control}
+              name="monthlyCompensationInr"
               id="cand-comp"
               label="Monthly Compensation (INR)"
-              type="number"
               min={1}
-              step="1"
-              value={form.monthlyCompensationInr}
-              onChange={(e) => updateField("monthlyCompensationInr", e.target.value)}
-              error={fieldErrors.monthlyCompensationInr}
+              step={1}
+              required
               helperText={
                 <>
                   Formatted as <span className="font-semibold text-foreground">{previewComp}</span>
@@ -220,13 +217,34 @@ export function CandidateFormModal({
             />
           </FieldGroup>
 
-          <DialogFooter>
-            <Button variant="outline" onClick={onClose} disabled={pending}>
-              Cancel
+          <DialogFooter className="gap-2">
+            {isEditing ? (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => reset(toDefaultValues(candidate))}
+                disabled={!isDirty || pending}
+              >
+                <HugeiconsIcon icon={RotateLeft01Icon} data-icon="inline-start" />
+                <span>Reset</span>
+              </Button>
+            ) : null}
+            <Button type="button" variant="outline" onClick={onClose} disabled={pending}>
+              <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
+              <span>Cancel</span>
             </Button>
-            <Button type="submit" disabled={pending}>
-              {pending ? <Spinner data-icon="inline-start" /> : null}
-              {pending ? "Saving..." : candidate ? "Save Candidate" : "Create Candidate"}
+            <Button type="submit" disabled={pending || (isEditing && !isDirty)}>
+              {pending ? (
+                <Spinner data-icon="inline-start" />
+              ) : (
+                <HugeiconsIcon
+                  icon={isEditing ? FloppyDiskIcon : PlusSignIcon}
+                  data-icon="inline-start"
+                />
+              )}
+              <span>
+                {pending ? "Saving..." : isEditing ? "Save Candidate" : "Create Candidate"}
+              </span>
             </Button>
           </DialogFooter>
         </form>

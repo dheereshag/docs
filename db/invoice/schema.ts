@@ -8,9 +8,6 @@ export const invoiceSettings = sqliteTable(
     candidateId: integer("candidate_id")
       .notNull()
       .references(() => candidates.id, { onDelete: "restrict" }),
-    buyerCompany: text("buyer_company").notNull(),
-    buyerAddress: text("buyer_address").notNull(),
-    buyerTaxId: text("buyer_tax_id").notNull(),
     slipCount: integer("slip_count").notNull().default(6),
     lastMonthYear: integer("last_month_year").notNull(),
     lastMonthMonth: integer("last_month_month").notNull(),
@@ -19,14 +16,6 @@ export const invoiceSettings = sqliteTable(
     baseInvoiceNumber: integer("base_invoice_number").notNull(),
     minStep: integer("min_step").notNull().default(35000),
     maxStep: integer("max_step").notNull().default(48000),
-    fallbackExchangeRate: real("fallback_exchange_rate").notNull().default(82.15),
-    companyName: text("company_name").notNull(),
-    companyAddress: text("company_address").notNull(),
-    pdfTitle: text("pdf_title").notNull(),
-    pdfAuthor: text("pdf_author").notNull(),
-    pdfCreator: text("pdf_creator").notNull(),
-    pdfProducer: text("pdf_producer").notNull(),
-    pdfSubject: text("pdf_subject").notNull(),
   },
   (t) => [index("invoice_settings_candidate_idx").on(t.candidateId)],
 );

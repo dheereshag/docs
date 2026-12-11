@@ -86,20 +86,23 @@ export const TaxhoaLetterPreview = memo(function TaxhoaLetterPreview({
   return (
     <Card className="lg:sticky lg:top-20 lg:col-span-7">
       <CardHeader className="border-b">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <Tabs value={activeTab} onValueChange={(val) => onSelectTab(val as TaxhoaLetterTab)}>
-            <TabsList>
-              {LETTER_TABS.map((tab) => (
-                <TabsTrigger key={tab.slug} value={tab.slug}>
-                  {tab.label}
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="max-w-full overflow-x-auto pb-0.5 sm:pb-0">
+            <Tabs value={activeTab} onValueChange={(val) => onSelectTab(val as TaxhoaLetterTab)}>
+              <TabsList>
+                {LETTER_TABS.map((tab) => (
+                  <TabsTrigger key={tab.slug} value={tab.slug}>
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1 rounded-lg border bg-background p-0.5">
+            <div className="flex max-w-full items-center gap-1 overflow-x-auto rounded-lg border bg-background p-0.5">
               <Button
+                type="button"
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Zoom out preview"
@@ -133,7 +136,7 @@ export const TaxhoaLetterPreview = memo(function TaxhoaLetterPreview({
                       key={String(preset)}
                       value={String(preset)}
                       className={cn(
-                        "h-6 px-2 text-xs",
+                        "h-6 px-2 text-xs whitespace-nowrap",
                         isActive && "bg-primary text-primary-foreground hover:bg-primary/90",
                       )}
                     >
@@ -144,6 +147,7 @@ export const TaxhoaLetterPreview = memo(function TaxhoaLetterPreview({
               </ToggleGroup>
 
               <Button
+                type="button"
                 variant="ghost"
                 size="icon-xs"
                 aria-label="Zoom in preview"
@@ -154,16 +158,16 @@ export const TaxhoaLetterPreview = memo(function TaxhoaLetterPreview({
               </Button>
             </div>
 
-            <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <Button type="button" variant="outline" size="sm" onClick={() => window.print()}>
               <HugeiconsIcon icon={PrinterIcon} data-icon="inline-start" />
-              <span className="hidden sm:inline">Print</span>
+              <span>Print</span>
             </Button>
           </div>
         </div>
       </CardHeader>
 
       <CardContent className="flex flex-col gap-3">
-        <div className="overflow-auto rounded-xl border bg-muted/60 p-4">
+        <div className="overflow-auto rounded-xl border bg-muted/60 p-2 sm:p-4">
           <div
             ref={pageBoxRef}
             className="relative mx-auto overflow-hidden"

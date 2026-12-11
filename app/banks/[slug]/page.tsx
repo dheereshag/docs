@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { BankWorkspace } from "@/components/bank-workspace";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSpinner } from "@/components/ui/page-loader";
 import { getCachedAllCandidates, getCachedBankBySlug } from "@/db/cached";
 
 async function BankDetailContent({
@@ -26,7 +26,7 @@ export default function BankDetailPage({
   params: Promise<{ slug: string }>;
 }): React.JSX.Element {
   return (
-    <Suspense fallback={<Skeleton className="h-96 w-full rounded-xl" />}>
+    <Suspense fallback={<PageSpinner label="Loading bank statement..." className="min-h-[60vh]" />}>
       <BankDetailContent params={params} />
     </Suspense>
   );

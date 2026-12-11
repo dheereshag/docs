@@ -15,7 +15,6 @@ export interface InvoiceSettingsDTO {
   baseInvoiceNumber: number;
   minStep: number;
   maxStep: number;
-  fallbackExchangeRate: number;
   companyName: string;
   companyAddress: string;
   pdfTitle: string;
@@ -52,8 +51,8 @@ export interface SlipGeneratorInput {
   baseInvoiceNumber: number;
   minStep: number;
   maxStep: number;
-  buyer: string;
-  fallbackExchangeRate: number;
+  buyer?: string;
+  defaultExchangeRate?: number;
   seed?: number | string | null;
 }
 

@@ -1,4 +1,5 @@
 import { getStudioDb, type StudioDbClient } from "../index";
+import { toCandidateDto } from "../candidates/queries";
 import { TAXHOA_FIXED } from "@/lib/taxhoa/constants";
 import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
@@ -29,7 +30,7 @@ export function getTaxhoaData(db: StudioDbClient = getStudioDb()): TaxhoaSetting
     benefits: [...TAXHOA_FIXED.benefits],
     id: row.id,
     candidateId: row.candidateId,
-    candidate: row.candidate,
+    candidate: toCandidateDto(row.candidate),
     formattedSalaryInr: formatSalaryInr(row.candidate.monthlyCompensationInr),
     offerDate: row.offerDate,
     offerDeadline: row.offerDeadline,

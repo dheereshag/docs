@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useForm, useWatch } from "react-hook-form";
 import { Download01Icon, Download04Icon, File02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import {
   TAXHOA_FIELD_TO_SECTION,
   TaxhoaConfigForm,
-  type TaxhoaFormState,
   type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-config-form";
 import { TaxhoaLetterPreview } from "@/components/taxhoa/taxhoa-letter-preview";
@@ -21,7 +22,7 @@ import { useTaxhoaUiStore } from "@/lib/stores/taxhoa-ui-store";
 import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
-import { taxhoaSettingsSchema } from "@/lib/validators/taxhoa";
+import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 const TAXHOA_ASSET_PATHS = [
   "/taxhoa/logo.svg",
@@ -30,8 +31,9 @@ const TAXHOA_ASSET_PATHS = [
   "/taxhoa/candidate-sign.png",
 ] as const;
 
-function toInitialFormState(taxhoa: TaxhoaSettingsDTO): TaxhoaFormState {
+function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
   return {
+    id: taxhoa.id,
     candidateId: taxhoa.candidateId,
     offerDate: taxhoa.offerDate,
     offerDeadline: taxhoa.offerDeadline,
@@ -66,13 +68,8 @@ export function TaxhoaWorkspace({
     return [...merged.values()];
   }, [initialCandidates, localCandidateEdits]);
 
-  const [savedSnapshot, setSavedSnapshot] = useState<TaxhoaFormState>(() =>
-    toInitialFormState(taxhoa),
-  );
-  const [form, setForm] = useState<TaxhoaFormState>(() => toInitialFormState(taxhoa));
   const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "dates"]);
   const [downloadingMode, setDownloadingMode] = useState<"single" | "all" | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const {
     pending: saving,
     errorMsg,
@@ -83,21 +80,27 @@ export function TaxhoaWorkspace({
     run,
   } = useAsyncAction();
 
+  const {
+    control,
+    handleSubmit,
+    reset,
+    formState: { isDirty, errors },
+  } = useForm<TaxhoaSettingsFormValues>({
+    resolver: zodResolver(taxhoaSettingsSchema),
+    defaultValues: toDefaultValues(taxhoa),
+    mode: "onTouched",
+  });
+
+  const watched = useWatch({ control });
+  const currentCandidateId = watched.candidateId ?? taxhoa.candidateId;
+
   const selectedCandidate = useMemo(
-    () => candidatesList.find((c) => c.id === form.candidateId) ?? taxhoa.candidate,
-    [candidatesList, form.candidateId, taxhoa.candidate],
+    () => candidatesList.find((c) => c.id === currentCandidateId) ?? taxhoa.candidate,
+    [candidatesList, currentCandidateId, taxhoa.candidate],
   );
   const activeLetter = useMemo(
     () => taxhoa.letters.find((l) => l.slug === activeTaxhoaTab) ?? taxhoa.letters[0],
     [taxhoa.letters, activeTaxhoaTab],
-  );
-
-  const isDirty = useMemo(
-    () =>
-      (Object.keys(savedSnapshot) as Array<keyof TaxhoaFormState>).some(
-        (key) => form[key] !== savedSnapshot[key],
-      ),
-    [form, savedSnapshot],
   );
 
   const liveTaxhoa = useMemo<TaxhoaSettingsDTO>(
@@ -106,26 +109,13 @@ export function TaxhoaWorkspace({
       candidateId: selectedCandidate.id,
       candidate: selectedCandidate,
       formattedSalaryInr: formatSalaryInr(selectedCandidate.monthlyCompensationInr),
-      offerDate: form.offerDate,
-      offerDeadline: form.offerDeadline,
-      joiningDate: form.joiningDate,
-      relievingDate: form.relievingDate,
-      issueDate: form.issueDate,
+      offerDate: watched.offerDate ?? taxhoa.offerDate,
+      offerDeadline: watched.offerDeadline ?? taxhoa.offerDeadline,
+      joiningDate: watched.joiningDate ?? taxhoa.joiningDate,
+      relievingDate: watched.relievingDate ?? taxhoa.relievingDate,
+      issueDate: watched.issueDate ?? taxhoa.issueDate,
     }),
-    [taxhoa, selectedCandidate, form],
-  );
-
-  const updateField = useCallback(
-    <K extends keyof TaxhoaFormState>(key: K, value: TaxhoaFormState[K]) => {
-      setForm((prev) => ({ ...prev, [key]: value }));
-      setFieldErrors((prev) => {
-        if (!prev[key]) return prev;
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    },
-    [],
+    [taxhoa, selectedCandidate, watched],
   );
 
   const handleCandidateUpserted = useCallback(
@@ -141,50 +131,32 @@ export function TaxhoaWorkspace({
   );
 
   const handleReset = useCallback(() => {
-    setForm(savedSnapshot);
-    setFieldErrors({});
+    reset();
     clearMessages();
     setStatusMsg("Reverted unsaved changes.");
-  }, [savedSnapshot, clearMessages, setStatusMsg]);
+  }, [reset, clearMessages, setStatusMsg]);
 
-  async function handleSave(e: React.FormEvent): Promise<void> {
-    e.preventDefault();
+  async function onSubmit(values: TaxhoaSettingsFormValues): Promise<void> {
     clearMessages();
-
-    const payload = {
-      id: taxhoa.id,
-      candidateId: form.candidateId,
-      offerDate: form.offerDate,
-      offerDeadline: form.offerDeadline,
-      joiningDate: form.joiningDate,
-      relievingDate: form.relievingDate,
-      issueDate: form.issueDate,
-    };
-
-    const clientCheck = taxhoaSettingsSchema.safeParse(payload);
-    if (!clientCheck.success) {
-      const nextErrors: Record<string, string> = {};
-      const sectionsToOpen = new Set<TaxhoaSectionKey>();
-      for (const issue of clientCheck.error.issues) {
-        const key = String(issue.path[0] ?? "form");
-        if (!nextErrors[key]) nextErrors[key] = issue.message;
-        const section = TAXHOA_FIELD_TO_SECTION[key];
-        if (section) sectionsToOpen.add(section);
-      }
-      setFieldErrors(nextErrors);
-      setOpenSections((prev) => [...new Set([...prev, ...sectionsToOpen])]);
-      setErrorMsg(clientCheck.error.issues[0]?.message ?? "Please fix highlighted fields.");
-      return;
-    }
-
-    setFieldErrors({});
-    const res = await run(() => updateTaxhoaSettingsAction(payload), {
+    const res = await run(() => updateTaxhoaSettingsAction(values), {
       fallbackError: "Failed to save TaxHoa settings.",
       successMessage: "TaxHoa settings saved to data/studio.db.",
     });
     if (res?.ok) {
-      setSavedSnapshot(form);
+      reset(values);
     }
+  }
+
+  function onInvalid(invalidErrors: typeof errors): void {
+    const sectionsToOpen = new Set<TaxhoaSectionKey>();
+    for (const key of Object.keys(invalidErrors)) {
+      const section = TAXHOA_FIELD_TO_SECTION[key];
+      if (section) sectionsToOpen.add(section);
+    }
+    if (sectionsToOpen.size > 0) {
+      setOpenSections((prev) => [...new Set([...prev, ...sectionsToOpen])]);
+    }
+    setErrorMsg("Please review the highlighted TaxHoa fields.");
   }
 
   async function exportPdfs(mode: "single" | "all"): Promise<void> {
@@ -222,20 +194,20 @@ export function TaxhoaWorkspace({
   const safeFileName = `${activeLetter?.pdfFilePrefix ?? "Letter_"}${safeName}.pdf`;
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-4 sm:gap-5">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+        <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="secondary" className="gap-1.5">
               <HugeiconsIcon icon={File02Icon} />
               <span>TaxHoa Studio</span>
             </Badge>
           </div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             TaxHoa HR Letters
           </h1>
           <p className="text-sm text-muted-foreground">
-            Executive Offer, Experience, and Relieving letters linked to{" "}
+            Offer, Experience, and Relieving letters linked to{" "}
             <strong className="font-semibold text-foreground">{selectedCandidate.fullName}</strong>{" "}
             in{" "}
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
@@ -245,10 +217,11 @@ export function TaxhoaWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
+            type="button"
             variant="outline"
-            size="lg"
+            size="default"
             onClick={() => exportPdfs("all")}
             disabled={downloadingMode !== null || taxhoa.letters.length === 0}
           >
@@ -264,7 +237,8 @@ export function TaxhoaWorkspace({
             </span>
           </Button>
           <Button
-            size="lg"
+            type="button"
+            size="default"
             onClick={() => exportPdfs("single")}
             disabled={downloadingMode !== null}
           >
@@ -284,20 +258,23 @@ export function TaxhoaWorkspace({
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-12">
         <TaxhoaConfigForm
-          form={form}
+          control={control}
+          errors={errors}
+          watchedDates={{
+            joiningDate: liveTaxhoa.joiningDate,
+            relievingDate: liveTaxhoa.relievingDate,
+          }}
           candidates={candidatesList}
           selectedCandidate={selectedCandidate}
           isDirty={isDirty}
           saving={saving}
           openSections={openSections}
-          fieldErrors={fieldErrors}
           onChangeOpenSections={setOpenSections}
-          onUpdateField={updateField}
           onCandidateUpserted={handleCandidateUpserted}
           onReset={handleReset}
-          onSubmit={handleSave}
+          onSubmit={handleSubmit(onSubmit, onInvalid)}
         />
 
         <TaxhoaLetterPreview
