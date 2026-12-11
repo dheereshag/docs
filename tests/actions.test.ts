@@ -27,6 +27,7 @@ import { getAllCandidates } from "@/db/candidates/queries";
 import { getInvoicesData } from "@/db/invoice/queries";
 import { seedStudioDatabase } from "@/db/seed";
 import { getTaxhoaData } from "@/db/taxhoa/queries";
+import { INVOICE_FIXED } from "@/lib/invoice/constants";
 
 describe("Server Actions end-to-end against unified SQLite DB", () => {
   let tmpDir = "";
@@ -182,7 +183,7 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     expect(getAllBanks().some((b) => b.slug === "hdfc")).toBe(false);
   });
 
-  it("validates and persists invoice settings, slip regeneration, and FX sync", async () => {
+  it("validates and persists invoice settings, DB-derived base invoice regeneration, and FX sync", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
       async () =>
         new Response(JSON.stringify({ rates: { INR: 84.12345 } }), {
@@ -192,13 +193,15 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     );
 
     const initial = getInvoicesData();
+    const prevLastInvoiceNum = Number(
+      initial.invoices[initial.invoices.length - 1]?.invoiceNo.replace(INVOICE_FIXED.prefix, ""),
+    );
 
-    const invalidStep = await updateInvoiceSettingsAction({
+    const invalidCount = await updateInvoiceSettingsAction({
       ...initial.settings,
-      minStep: 50000,
-      maxStep: 10000,
+      slipCount: 0,
     });
-    expect(invalidStep.ok).toBe(false);
+    expect(invalidCount.ok).toBe(false);
 
     const badFk = await updateInvoiceSettingsAction({
       ...initial.settings,
@@ -228,6 +231,12 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     expect(after.invoices.every((s) => s.buyer === "Amoeba Global FZ LLC")).toBe(true);
     expect(after.invoices.every((s) => s.exchangeRate === 84.12345)).toBe(true);
 
+    const newLastInvoiceNum = Number(
+      after.invoices[after.invoices.length - 1]?.invoiceNo.replace(INVOICE_FIXED.prefix, ""),
+    );
+    expect(newLastInvoiceNum - prevLastInvoiceNum).toBeGreaterThanOrEqual(INVOICE_FIXED.minStep);
+    expect(newLastInvoiceNum - prevLastInvoiceNum).toBeLessThanOrEqual(INVOICE_FIXED.maxStep);
+
     const synced = await syncInvoiceFxRatesAction();
     expect(synced).toEqual({ ok: true, updatedCount: 3 });
 
@@ -241,7 +250,7 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     fetchSpy.mockRestore();
   });
 
-  it("validates and persists TaxHoa settings", async () => {
+  it("validates chronological dates and derives 3-day offer deadline in TaxHoa settings", async () => {
     const initial = getTaxhoaData();
 
     const missingDate = await updateTaxhoaSettingsAction({
@@ -249,6 +258,13 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
       joiningDate: "  ",
     });
     expect(missingDate.ok).toBe(false);
+
+    const outOfOrder = await updateTaxhoaSettingsAction({
+      ...initial,
+      offerDate: "August 01, 2025",
+      joiningDate: "July 01, 2025",
+    });
+    expect(outOfOrder.ok).toBe(false);
 
     const badFk = await updateTaxhoaSettingsAction({
       ...initial,
@@ -258,12 +274,14 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
 
     const saved = await updateTaxhoaSettingsAction({
       ...initial,
+      offerDate: "June 10, 2025",
       joiningDate: "July 01, 2025",
     });
     expect(saved).toEqual({ ok: true });
 
     const after = getTaxhoaData();
     expect(after.joiningDate).toBe("July 01, 2025");
+    expect(after.offerDeadline).toBe("June 13, 2025");
     // Fixed letterhead content is not stored per record
     expect(after.companyShort).toBe(initial.companyShort);
   });

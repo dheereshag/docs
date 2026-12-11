@@ -510,7 +510,7 @@ export function BankWorkspace({
 
         <Card className="lg:col-span-7">
           <CardHeader className="border-b">
-            <CardTitle>Live Statement Ledger Preview</CardTitle>
+            <CardTitle>Transactions Ledger</CardTitle>
             <CardDescription className="break-words">
               Holder: {selectedCandidate.fullName} &middot; Opening{" "}
               {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits +

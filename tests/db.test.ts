@@ -53,11 +53,14 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(invoiceData.settings.candidateId).toBe(cand?.id);
     expect(invoiceData.settings.candidate.fullName).toBe("Kaushlendra Pratap Singh");
     expect(invoiceData.settings.buyerCompany).toBe("Amoeba Global FZ LLC");
+    expect(invoiceData.settings.prefix).toBe("ONTOP");
     expect(invoiceData.invoices).toHaveLength(6);
 
     const taxhoa = getTaxhoaData(db);
     expect(taxhoa.candidateId).toBe(cand?.id);
     expect(taxhoa.candidate.fullName).toBe("Kaushlendra Pratap Singh");
+    expect(taxhoa.offerDate).toBe("June 05, 2025");
+    expect(taxhoa.offerDeadline).toBe("June 08, 2025");
     expect(taxhoa.formattedSalaryInr).toBe("INR 92,000");
     expect(taxhoa.benefits).toHaveLength(4);
     expect(taxhoa.letters).toHaveLength(3);
@@ -92,7 +95,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     process.env.DATABASE_URL = prevDb;
   });
 
-  it("validates module and candidate payloads with Zod and collapses repeated whitespace", () => {
+  it("validates module and candidate payloads with Zod 4 and collapses repeated whitespace", () => {
     const parsedCand = candidateSchema.safeParse({
       firstName: "  Test   ",
       middleName: "  Mid   Name ",
@@ -154,24 +157,29 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
         lastMonthYear: 2026,
         lastMonthMonth: 10,
         lastMonthDay: 5,
-        prefix: "INV",
-        baseInvoiceNumber: 100,
-        minStep: 10,
-        maxStep: 20,
       }).success,
     ).toBe(true);
     expect(
       invoiceSettingsSchema.safeParse({
         id: 1,
         candidateId: 1,
-        slipCount: 6,
+        slipCount: 30,
         lastMonthYear: 2026,
         lastMonthMonth: 10,
         lastMonthDay: 5,
-        prefix: "INV",
-        baseInvoiceNumber: 100,
-        minStep: 50,
-        maxStep: 10,
+      }).success,
+    ).toBe(false);
+    expect(
+      invoiceSlipUpdateSchema.safeParse({
+        id: 1,
+        invoiceNo: "ONTOP1",
+        monthLabel: "Oct 2026",
+        buyer: "Buyer",
+        issueDate: "28/09/2026",
+        dueDate: "05/10/2026",
+        paymentDate: "05/10/2026",
+        dueDateIso: "invalid-date",
+        exchangeRate: 84,
       }).success,
     ).toBe(false);
     expect(invoiceSlipUpdateSchema.safeParse({ id: 1, exchangeRate: -1 }).success).toBe(false);
@@ -181,22 +189,37 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
         id: 1,
         candidateId: 1,
         offerDate: "June 05, 2025",
-        offerDeadline: "June 07, 2025",
         joiningDate: "June 09, 2025",
         relievingDate: "September 30, 2026",
         issueDate: "September 30, 2026",
       }).success,
     ).toBe(true);
-    expect(
-      taxhoaSettingsSchema.safeParse({
-        id: 1,
-        candidateId: 1,
-        offerDate: "June 05, 2025",
-        offerDeadline: "June 07, 2025",
-        joiningDate: "not-a-date",
-        relievingDate: "September 30, 2026",
-        issueDate: "September 30, 2026",
-      }).success,
-    ).toBe(false);
+
+    // Chronological date order check: joining < offer, relieving < joining, issue < relieving
+    const badJoining = taxhoaSettingsSchema.safeParse({
+      id: 1,
+      candidateId: 1,
+      offerDate: "June 10, 2025",
+      joiningDate: "June 05, 2025",
+      relievingDate: "September 30, 2026",
+      issueDate: "September 30, 2026",
+    });
+    expect(badJoining.success).toBe(false);
+    if (!badJoining.success) {
+      expect(badJoining.error.issues[0]?.path).toEqual(["joiningDate"]);
+    }
+
+    const badIssue = taxhoaSettingsSchema.safeParse({
+      id: 1,
+      candidateId: 1,
+      offerDate: "June 05, 2025",
+      joiningDate: "June 09, 2025",
+      relievingDate: "September 30, 2026",
+      issueDate: "September 15, 2026",
+    });
+    expect(badIssue.success).toBe(false);
+    if (!badIssue.success) {
+      expect(badIssue.error.issues[0]?.path).toEqual(["issueDate"]);
+    }
   });
 });

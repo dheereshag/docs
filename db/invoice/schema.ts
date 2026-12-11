@@ -12,10 +12,6 @@ export const invoiceSettings = sqliteTable(
     lastMonthYear: integer("last_month_year").notNull(),
     lastMonthMonth: integer("last_month_month").notNull(),
     lastMonthDay: integer("last_month_day").notNull(),
-    prefix: text("prefix").notNull().default("ONTOP"),
-    baseInvoiceNumber: integer("base_invoice_number").notNull(),
-    minStep: integer("min_step").notNull().default(35000),
-    maxStep: integer("max_step").notNull().default(48000),
   },
   (t) => [index("invoice_settings_candidate_idx").on(t.candidateId)],
 );

@@ -1,6 +1,7 @@
-import { format, isValid, parse } from "date-fns";
+import { addDays, format, isValid, parse } from "date-fns";
 
 export const TAXHOA_DATE_FORMAT = "MMMM dd, yyyy";
+export const TAXHOA_OFFER_DEADLINE_DAYS = 3;
 
 export function formatSalaryInr(amount: number): string {
   return `INR ${Number(amount).toLocaleString("en-IN")}`;
@@ -21,4 +22,12 @@ export function parseTaxhoaDate(raw: string): Date | undefined {
     }
   }
   return undefined;
+}
+
+export function deriveOfferDeadline(offerDateStr: string): string {
+  const parsed = parseTaxhoaDate(offerDateStr);
+  if (!parsed) {
+    return offerDateStr;
+  }
+  return formatTaxhoaDate(addDays(parsed, TAXHOA_OFFER_DEADLINE_DAYS));
 }

@@ -1,6 +1,6 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { desc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getStudioDb } from "@/db";
 import { invoiceSettings, invoices } from "@/db/invoice/schema";
@@ -10,7 +10,11 @@ import {
   parseSchemaInput,
 } from "@/lib/actions/helpers";
 import { INVOICE_FIXED } from "@/lib/invoice/constants";
-import { fetchHistoricalExchangeRate, generateInvoiceSlipsDraft } from "@/lib/invoice/format";
+import {
+  computeNextBaseInvoiceNumber,
+  fetchHistoricalExchangeRate,
+  generateInvoiceSlipsDraft,
+} from "@/lib/invoice/format";
 import { invoiceSettingsSchema, invoiceSlipUpdateSchema } from "@/lib/validators/invoice";
 
 export type InvoiceActionResult =
@@ -31,15 +35,25 @@ export async function updateInvoiceSettingsAction(
 
   let drafts: ReturnType<typeof generateInvoiceSlipsDraft> | null = null;
   if (regenerateSlips) {
+    const [latestSlip] = db
+      .select({ invoiceNo: invoices.invoiceNo })
+      .from(invoices)
+      .where(eq(invoices.settingsId, id))
+      .orderBy(desc(invoices.sortOrder), desc(invoices.id))
+      .limit(1)
+      .all();
+
+    const baseInvoiceNumber = computeNextBaseInvoiceNumber(latestSlip?.invoiceNo);
+
     drafts = generateInvoiceSlipsDraft({
       count: parsed.data.slipCount,
       endYear: parsed.data.lastMonthYear,
       endMonth: parsed.data.lastMonthMonth,
       dueDay: parsed.data.lastMonthDay,
-      prefix: parsed.data.prefix,
-      baseInvoiceNumber: parsed.data.baseInvoiceNumber,
-      minStep: parsed.data.minStep,
-      maxStep: parsed.data.maxStep,
+      prefix: INVOICE_FIXED.prefix,
+      baseInvoiceNumber,
+      minStep: INVOICE_FIXED.minStep,
+      maxStep: INVOICE_FIXED.maxStep,
       buyer: INVOICE_FIXED.buyerCompany,
       seed: "docs-ssot",
     });

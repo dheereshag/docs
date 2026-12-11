@@ -5,14 +5,21 @@ import {
   collapseWhitespace,
   deriveCandidateFullName,
 } from "@/lib/candidates/format";
+import { INVOICE_FIXED } from "@/lib/invoice/constants";
 import {
+  computeNextBaseInvoiceNumber,
   fetchHistoricalExchangeRate,
   formatInrAmount,
   formatRateText,
   formatUsdFromInr,
   generateInvoiceSlipsDraft,
 } from "@/lib/invoice/format";
-import { formatSalaryInr, formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
+import {
+  deriveOfferDeadline,
+  formatSalaryInr,
+  formatTaxhoaDate,
+  parseTaxhoaDate,
+} from "@/lib/taxhoa/format";
 
 describe("module format and ledger helpers", () => {
   afterEach(() => {
@@ -40,13 +47,25 @@ describe("module format and ledger helpers", () => {
     ).toBe("Jane Doe");
   });
 
-  it("parses and formats TaxHoa dates cleanly", () => {
+  it("parses, formats, and derives 3-day offer deadline for TaxHoa dates", () => {
     const parsed = parseTaxhoaDate("June 05, 2025");
     expect(parsed).toBeInstanceOf(Date);
     if (parsed) {
       expect(formatTaxhoaDate(parsed)).toBe("June 05, 2025");
     }
     expect(parseTaxhoaDate("not-a-date")).toBeUndefined();
+    expect(deriveOfferDeadline("June 05, 2025")).toBe("June 08, 2025");
+    expect(deriveOfferDeadline("June 29, 2025")).toBe("July 02, 2025");
+  });
+
+  it("computes next base invoice number from latest DB invoice plus random step", () => {
+    expect(computeNextBaseInvoiceNumber(null)).toBe(INVOICE_FIXED.defaultBaseInvoiceNumber);
+    expect(computeNextBaseInvoiceNumber("ONTOP1074823", () => 0)).toBe(
+      1074823 + INVOICE_FIXED.minStep,
+    );
+    expect(computeNextBaseInvoiceNumber("ONTOP1074823", () => 0.99999)).toBe(
+      1074823 + INVOICE_FIXED.maxStep,
+    );
   });
 
   it("computes bank running balances and totals accurately", () => {
@@ -101,10 +120,6 @@ describe("module format and ledger helpers", () => {
       endYear: 2026,
       endMonth: 10,
       dueDay: 5,
-      prefix: "ONTOP",
-      baseInvoiceNumber: 1074823,
-      minStep: 35000,
-      maxStep: 48000,
       seed: "test-seed",
     });
 
@@ -121,10 +136,6 @@ describe("module format and ledger helpers", () => {
         endYear: 2026,
         endMonth: 10,
         dueDay: 5,
-        prefix: "ONTOP",
-        baseInvoiceNumber: 1074823,
-        minStep: 35000,
-        maxStep: 48000,
       }),
     ).toEqual([]);
 
@@ -133,10 +144,6 @@ describe("module format and ledger helpers", () => {
       endYear: 2026,
       endMonth: 4,
       dueDay: 31,
-      prefix: "ONTOP",
-      baseInvoiceNumber: 1074823,
-      minStep: 35000,
-      maxStep: 48000,
       seed: "clamp-test",
     });
     expect(clamped.map((s) => s.dueDateIso)).toEqual(["2026-02-28", "2026-03-31", "2026-04-30"]);

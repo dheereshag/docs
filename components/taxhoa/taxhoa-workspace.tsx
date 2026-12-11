@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { Download01Icon, Download04Icon, File02Icon } from "@hugeicons/core-free-icons";
@@ -11,17 +11,16 @@ import {
   TaxhoaConfigForm,
   type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-config-form";
-import { TaxhoaLetterPreview } from "@/components/taxhoa/taxhoa-letter-preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { toSafeFileSegment } from "@/lib/candidates/format";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
-import { useTaxhoaUiStore } from "@/lib/stores/taxhoa-ui-store";
-import { formatSalaryInr } from "@/lib/taxhoa/format";
+import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
-import type { TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 const TAXHOA_ASSET_PATHS = [
@@ -36,7 +35,6 @@ function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
     id: taxhoa.id,
     candidateId: taxhoa.candidateId,
     offerDate: taxhoa.offerDate,
-    offerDeadline: taxhoa.offerDeadline,
     joiningDate: taxhoa.joiningDate,
     relievingDate: taxhoa.relievingDate,
     issueDate: taxhoa.issueDate,
@@ -50,12 +48,6 @@ export function TaxhoaWorkspace({
   taxhoa: TaxhoaSettingsDTO;
   candidates: CandidateDTO[];
 }): React.JSX.Element {
-  const { activeTaxhoaTab, previewZoom, setActiveTaxhoaTab, setPreviewZoom } = useTaxhoaUiStore();
-
-  useEffect(() => {
-    void useTaxhoaUiStore.persist.rehydrate();
-  }, []);
-
   const [localCandidateEdits, setLocalCandidateEdits] = useState<Map<number, CandidateDTO>>(
     () => new Map(),
   );
@@ -69,7 +61,7 @@ export function TaxhoaWorkspace({
   }, [initialCandidates, localCandidateEdits]);
 
   const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "dates"]);
-  const [downloadingMode, setDownloadingMode] = useState<"single" | "all" | null>(null);
+  const [downloadingTarget, setDownloadingTarget] = useState<string | null>(null);
   const {
     pending: saving,
     errorMsg,
@@ -98,24 +90,21 @@ export function TaxhoaWorkspace({
     () => candidatesList.find((c) => c.id === currentCandidateId) ?? taxhoa.candidate,
     [candidatesList, currentCandidateId, taxhoa.candidate],
   );
-  const activeLetter = useMemo(
-    () => taxhoa.letters.find((l) => l.slug === activeTaxhoaTab) ?? taxhoa.letters[0],
-    [taxhoa.letters, activeTaxhoaTab],
-  );
 
+  const offerDateValue = watched.offerDate ?? taxhoa.offerDate;
   const liveTaxhoa = useMemo<TaxhoaSettingsDTO>(
     () => ({
       ...taxhoa,
       candidateId: selectedCandidate.id,
       candidate: selectedCandidate,
       formattedSalaryInr: formatSalaryInr(selectedCandidate.monthlyCompensationInr),
-      offerDate: watched.offerDate ?? taxhoa.offerDate,
-      offerDeadline: watched.offerDeadline ?? taxhoa.offerDeadline,
+      offerDate: offerDateValue,
+      offerDeadline: deriveOfferDeadline(offerDateValue),
       joiningDate: watched.joiningDate ?? taxhoa.joiningDate,
       relievingDate: watched.relievingDate ?? taxhoa.relievingDate,
       issueDate: watched.issueDate ?? taxhoa.issueDate,
     }),
-    [taxhoa, selectedCandidate, watched],
+    [taxhoa, selectedCandidate, offerDateValue, watched],
   );
 
   const handleCandidateUpserted = useCallback(
@@ -159,11 +148,10 @@ export function TaxhoaWorkspace({
     setErrorMsg("Please review the highlighted TaxHoa fields.");
   }
 
-  async function exportPdfs(mode: "single" | "all"): Promise<void> {
-    const targets = mode === "single" ? (activeLetter ? [activeLetter] : []) : taxhoa.letters;
+  async function exportPdfs(targets: TaxhoaLetterDTO[], targetKey: string): Promise<void> {
     if (targets.length === 0) return;
 
-    setDownloadingMode(mode);
+    setDownloadingTarget(targetKey);
     setErrorMsg(null);
     try {
       const [{ loadBrowserAssets, loadBrowserTaxhoaFonts }, { buildTaxhoaPdf }] = await Promise.all(
@@ -179,19 +167,18 @@ export function TaxhoaWorkspace({
         doc.save(`${letter.pdfFilePrefix}${safeName}.pdf`);
       }
       setStatusMsg(
-        mode === "single"
+        targets.length === 1
           ? `Exported ${targets[0]?.subject ?? "letter"} PDF.`
           : `Exported all ${targets.length} TaxHoa PDFs.`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
     } finally {
-      setDownloadingMode(null);
+      setDownloadingTarget(null);
     }
   }
 
   const safeName = toSafeFileSegment(selectedCandidate.fullName);
-  const safeFileName = `${activeLetter?.pdfFilePrefix ?? "Letter_"}${safeName}.pdf`;
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -217,75 +204,92 @@ export function TaxhoaWorkspace({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="default"
-            onClick={() => exportPdfs("all")}
-            disabled={downloadingMode !== null || taxhoa.letters.length === 0}
-          >
-            {downloadingMode === "all" ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <HugeiconsIcon icon={Download04Icon} data-icon="inline-start" />
-            )}
-            <span>
-              {downloadingMode === "all"
-                ? "Exporting All..."
-                : `Export All (${taxhoa.letters.length})`}
-            </span>
-          </Button>
-          <Button
-            type="button"
-            size="default"
-            onClick={() => exportPdfs("single")}
-            disabled={downloadingMode !== null}
-          >
-            {downloadingMode === "single" ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-            )}
-            <span>
-              {downloadingMode === "single"
-                ? "Building PDF..."
-                : `Download ${activeLetter?.subject ?? "PDF"}`}
-            </span>
-          </Button>
-        </div>
+        <Button
+          type="button"
+          onClick={() => exportPdfs(taxhoa.letters, "all")}
+          disabled={downloadingTarget !== null || taxhoa.letters.length === 0}
+        >
+          {downloadingTarget === "all" ? (
+            <Spinner data-icon="inline-start" />
+          ) : (
+            <HugeiconsIcon icon={Download04Icon} data-icon="inline-start" />
+          )}
+          <span>
+            {downloadingTarget === "all"
+              ? "Exporting All..."
+              : `Export All (${taxhoa.letters.length})`}
+          </span>
+        </Button>
       </div>
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
       <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-12">
-        <TaxhoaConfigForm
-          control={control}
-          errors={errors}
-          watchedDates={{
-            joiningDate: liveTaxhoa.joiningDate,
-            relievingDate: liveTaxhoa.relievingDate,
-          }}
-          candidates={candidatesList}
-          selectedCandidate={selectedCandidate}
-          isDirty={isDirty}
-          saving={saving}
-          openSections={openSections}
-          onChangeOpenSections={setOpenSections}
-          onCandidateUpserted={handleCandidateUpserted}
-          onReset={handleReset}
-          onSubmit={handleSubmit(onSubmit, onInvalid)}
-        />
+        <div className="lg:col-span-7">
+          <TaxhoaConfigForm
+            control={control}
+            errors={errors}
+            watchedDates={{
+              offerDate: liveTaxhoa.offerDate,
+              joiningDate: liveTaxhoa.joiningDate,
+              relievingDate: liveTaxhoa.relievingDate,
+              issueDate: liveTaxhoa.issueDate,
+            }}
+            candidates={candidatesList}
+            selectedCandidate={selectedCandidate}
+            isDirty={isDirty}
+            saving={saving}
+            openSections={openSections}
+            onChangeOpenSections={setOpenSections}
+            onCandidateUpserted={handleCandidateUpserted}
+            onReset={handleReset}
+            onSubmit={handleSubmit(onSubmit, onInvalid)}
+          />
+        </div>
 
-        <TaxhoaLetterPreview
-          activeTab={activeTaxhoaTab}
-          previewZoom={previewZoom}
-          onSelectTab={setActiveTaxhoaTab}
-          onChangeZoom={setPreviewZoom}
-          activeLetter={activeLetter}
-          liveTaxhoa={liveTaxhoa}
-          safeFileName={safeFileName}
-        />
+        <Card className="lg:col-span-5">
+          <CardHeader className="border-b">
+            <CardTitle className="text-lg font-semibold tracking-tight">
+              PDF Letter Exports
+            </CardTitle>
+            <CardDescription>
+              Download individual A4 PDF letters generated directly from the active TaxHoa settings
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2.5">
+            {taxhoa.letters.map((letter) => {
+              const fileName = `${letter.pdfFilePrefix}${safeName}.pdf`;
+              const isBusy = downloadingTarget === letter.slug;
+              return (
+                <div
+                  key={letter.id}
+                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium text-foreground">{letter.subject}</div>
+                    <code className="block truncate font-mono text-xs text-muted-foreground">
+                      {fileName}
+                    </code>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => exportPdfs([letter], letter.slug)}
+                    disabled={downloadingTarget !== null}
+                  >
+                    {isBusy ? (
+                      <Spinner data-icon="inline-start" />
+                    ) : (
+                      <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
+                    )}
+                    <span>{isBusy ? "Building..." : "Download PDF"}</span>
+                  </Button>
+                </div>
+              );
+            })}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

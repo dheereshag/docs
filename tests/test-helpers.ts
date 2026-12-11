@@ -50,11 +50,7 @@ export const STUDIO_SCHEMA_SQL = `
     slip_count INTEGER NOT NULL DEFAULT 6,
     last_month_year INTEGER NOT NULL,
     last_month_month INTEGER NOT NULL,
-    last_month_day INTEGER NOT NULL,
-    prefix TEXT NOT NULL DEFAULT 'ONTOP',
-    base_invoice_number INTEGER NOT NULL,
-    min_step INTEGER NOT NULL DEFAULT 35000,
-    max_step INTEGER NOT NULL DEFAULT 48000
+    last_month_day INTEGER NOT NULL
   );
 
   CREATE TABLE invoices (
@@ -76,7 +72,6 @@ export const STUDIO_SCHEMA_SQL = `
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
     offer_date TEXT NOT NULL,
-    offer_deadline TEXT NOT NULL,
     joining_date TEXT NOT NULL,
     relieving_date TEXT NOT NULL,
     issue_date TEXT NOT NULL

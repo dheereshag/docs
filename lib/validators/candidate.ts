@@ -1,30 +1,28 @@
 import * as z from "zod";
 import { collapseWhitespace } from "@/lib/candidates/format";
 
-function requiredString(message: string, minLength = 1) {
-  return z
-    .string()
-    .transform(collapseWhitespace)
-    .refine((val) => val.length >= minLength, { error: message });
+function requiredText(error: string, minLength = 1) {
+  return z.string({ error }).overwrite(collapseWhitespace).min(minLength, { error });
 }
 
 export const candidateSchema = z.object({
-  id: z.number().int().positive().optional(),
-  firstName: requiredString("First name is required"),
+  id: z.int({ error: "Invalid candidate id" }).positive().optional(),
+  firstName: requiredText("First name is required"),
   middleName: z
     .string()
+    .overwrite(collapseWhitespace)
     .optional()
-    .transform((val) => collapseWhitespace(val ?? "")),
-  lastName: requiredString("Last name is required"),
-  role: requiredString("Role / scope is required"),
-  addressLine1: requiredString("Address line 1 is required"),
-  city: requiredString("City is required"),
-  state: requiredString("State is required"),
-  pinCode: requiredString("PIN code must be at least 4 characters", 4),
-  taxId: requiredString("Tax ID / PAN must be at least 5 characters", 5),
+    .transform((val) => val ?? ""),
+  lastName: requiredText("Last name is required"),
+  role: requiredText("Role / scope is required"),
+  addressLine1: requiredText("Address line 1 is required"),
+  city: requiredText("City is required"),
+  state: requiredText("State is required"),
+  pinCode: requiredText("PIN code must be at least 4 characters", 4),
+  taxId: requiredText("Tax ID / PAN must be at least 5 characters", 5),
   monthlyCompensationInr: z
     .number({ error: "Monthly compensation must be a valid number" })
-    .positive("Monthly compensation must be positive"),
+    .positive({ error: "Monthly compensation must be positive" }),
 });
 
 export type CandidateFormValues = z.input<typeof candidateSchema>;

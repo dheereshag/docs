@@ -25,7 +25,6 @@ export function seedTaxhoaDatabase(
     .values({
       candidateId,
       offerDate: "June 05, 2025",
-      offerDeadline: "June 07, 2025",
       joiningDate: "June 09, 2025",
       relievingDate: "September 30, 2026",
       issueDate: "September 30, 2026",

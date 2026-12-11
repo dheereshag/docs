@@ -1,7 +1,7 @@
 import { getStudioDb, type StudioDbClient } from "../index";
 import { toCandidateDto } from "../candidates/queries";
 import { TAXHOA_FIXED } from "@/lib/taxhoa/constants";
-import { formatSalaryInr } from "@/lib/taxhoa/format";
+import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 
 function parseLetterSlug(slug: string): TaxhoaLetterDTO["slug"] {
@@ -33,7 +33,7 @@ export function getTaxhoaData(db: StudioDbClient = getStudioDb()): TaxhoaSetting
     candidate: toCandidateDto(row.candidate),
     formattedSalaryInr: formatSalaryInr(row.candidate.monthlyCompensationInr),
     offerDate: row.offerDate,
-    offerDeadline: row.offerDeadline,
+    offerDeadline: deriveOfferDeadline(row.offerDate),
     joiningDate: row.joiningDate,
     relievingDate: row.relievingDate,
     issueDate: row.issueDate,

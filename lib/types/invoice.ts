@@ -12,7 +12,7 @@ export interface InvoiceSettingsDTO {
   lastMonthMonth: number;
   lastMonthDay: number;
   prefix: string;
-  baseInvoiceNumber: number;
+  defaultBaseInvoiceNumber: number;
   minStep: number;
   maxStep: number;
   companyName: string;
@@ -47,10 +47,10 @@ export interface SlipGeneratorInput {
   endYear: number;
   endMonth: number;
   dueDay: number;
-  prefix: string;
-  baseInvoiceNumber: number;
-  minStep: number;
-  maxStep: number;
+  prefix?: string;
+  baseInvoiceNumber?: number;
+  minStep?: number;
+  maxStep?: number;
   buyer?: string;
   defaultExchangeRate?: number;
   seed?: number | string | null;

@@ -31,9 +31,9 @@ import {
 } from "@/components/ui/card";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
-import { RhfDatePickerField } from "@/components/ui/rhf-fields";
+import { RhfDatePickerField, RhfDateRangePickerField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
-import { formatSalaryInr } from "@/lib/taxhoa/format";
+import { deriveOfferDeadline, formatSalaryInr, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
@@ -42,7 +42,6 @@ export type TaxhoaSectionKey = "candidate" | "dates";
 export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
   candidateId: "candidate",
   offerDate: "dates",
-  offerDeadline: "dates",
   joiningDate: "dates",
   relievingDate: "dates",
   issueDate: "dates",
@@ -66,7 +65,12 @@ export function TaxhoaConfigForm({
 }: {
   control: Control<TaxhoaSettingsFormValues>;
   errors: FieldErrors<TaxhoaSettingsFormValues>;
-  watchedDates: { joiningDate: string; relievingDate: string };
+  watchedDates: {
+    offerDate: string;
+    joiningDate: string;
+    relievingDate: string;
+    issueDate: string;
+  };
   candidates: CandidateDTO[];
   selectedCandidate: CandidateDTO;
   isDirty: boolean;
@@ -91,8 +95,12 @@ export function TaxhoaConfigForm({
     return counts;
   }, [errors]);
 
+  const offerDateParsed = parseTaxhoaDate(watchedDates.offerDate);
+  const relievingDateParsed = parseTaxhoaDate(watchedDates.relievingDate);
+  const derivedDeadline = deriveOfferDeadline(watchedDates.offerDate);
+
   return (
-    <Card className="lg:col-span-5">
+    <Card>
       <CardHeader className="border-b">
         <CardTitle className="text-lg font-semibold tracking-tight">Letter Configuration</CardTitle>
         <CardDescription>
@@ -180,48 +188,52 @@ export function TaxhoaConfigForm({
                       ) : null}
                     </div>
                     <p className="truncate text-xs font-normal text-muted-foreground">
-                      {watchedDates.joiningDate} &rarr; {watchedDates.relievingDate}
+                      Offer {watchedDates.offerDate} &bull; {watchedDates.joiningDate} &rarr;{" "}
+                      {watchedDates.relievingDate}
                     </p>
                   </div>
                 </div>
               </AccordionTrigger>
               <AccordionContent className="pb-4">
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                  <RhfDatePickerField
+                <FieldGroup className="flex flex-col gap-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <RhfDatePickerField
+                      control={control}
+                      name="offerDate"
+                      id="th-offer"
+                      label="Offer Date"
+                      required
+                    />
+                    <div className="flex flex-col justify-end gap-1.5 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-medium text-muted-foreground">Offer Deadline</span>
+                        <Badge variant="outline">Auto (+3 days)</Badge>
+                      </div>
+                      <span className="font-semibold text-foreground">
+                        {derivedDeadline || "—"}
+                      </span>
+                    </div>
+                  </div>
+
+                  <RhfDateRangePickerField
                     control={control}
-                    name="offerDate"
-                    id="th-offer"
-                    label="Offer Date"
+                    fromName="joiningDate"
+                    toName="relievingDate"
+                    id="th-tenure"
+                    label="Employment Tenure (Joining → Relieving)"
+                    minDate={offerDateParsed}
+                    helperText="Joining date must be on or after the offer date."
                     required
                   />
-                  <RhfDatePickerField
-                    control={control}
-                    name="offerDeadline"
-                    id="th-deadline"
-                    label="Offer Deadline"
-                    required
-                  />
-                  <RhfDatePickerField
-                    control={control}
-                    name="joiningDate"
-                    id="th-join"
-                    label="Joining Date"
-                    required
-                  />
-                  <RhfDatePickerField
-                    control={control}
-                    name="relievingDate"
-                    id="th-relieve"
-                    label="Relieving Date"
-                    required
-                  />
+
                   <RhfDatePickerField
                     control={control}
                     name="issueDate"
                     id="th-issue"
                     label="Letter Issue Date"
+                    minDate={relievingDateParsed}
+                    helperText="Issue date must be on or after the relieving date."
                     required
-                    containerClassName="sm:col-span-2"
                   />
                 </FieldGroup>
               </AccordionContent>

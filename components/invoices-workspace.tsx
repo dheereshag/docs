@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import {
@@ -29,19 +29,18 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { DatePickerField } from "@/components/ui/date-picker";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { Field, FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { RhfNumberField, RhfTextField } from "@/components/ui/rhf-fields";
-import { Separator } from "@/components/ui/separator";
+import { RhfNumberField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { formatInrAmount, formatUsdFromInr } from "@/lib/invoice/format";
-import { useInvoiceUiStore } from "@/lib/stores/invoice-ui-store";
+import { formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { InvoiceSettingsDTO, InvoiceSlipDTO } from "@/lib/types/invoice";
-import { cn } from "@/lib/utils";
 import {
   invoiceSellerSchema,
   invoiceSettingsSchema,
@@ -61,11 +60,15 @@ function toGeneratorDefaults(settings: InvoiceSettingsDTO): GeneratorFormValues 
     lastMonthYear: settings.lastMonthYear,
     lastMonthMonth: settings.lastMonthMonth,
     lastMonthDay: settings.lastMonthDay,
-    prefix: settings.prefix,
-    baseInvoiceNumber: settings.baseInvoiceNumber,
-    minStep: settings.minStep,
-    maxStep: settings.maxStep,
   };
+}
+
+function formatAnchorDateString(year: number, month: number, day: number): string {
+  const safeYear = Number.isInteger(year) && year >= 2000 && year <= 2100 ? year : 2026;
+  const safeMonth = Number.isInteger(month) && month >= 1 && month <= 12 ? month : 1;
+  const maxDay = new Date(safeYear, safeMonth, 0).getDate();
+  const safeDay = Number.isInteger(day) ? Math.min(Math.max(1, day), maxDay) : 1;
+  return formatTaxhoaDate(new Date(safeYear, safeMonth - 1, safeDay));
 }
 
 export function InvoicesWorkspace({
@@ -77,12 +80,6 @@ export function InvoicesWorkspace({
   invoices: InvoiceSlipDTO[];
   candidates: CandidateDTO[];
 }): React.JSX.Element {
-  const { selectedInvoiceIndex, setSelectedInvoiceIndex } = useInvoiceUiStore();
-
-  useEffect(() => {
-    void useInvoiceUiStore.persist.rehydrate();
-  }, []);
-
   const [localCandidateEdits, setLocalCandidateEdits] = useState<Map<number, CandidateDTO>>(
     () => new Map(),
   );
@@ -95,14 +92,11 @@ export function InvoicesWorkspace({
     return [...merged.values()];
   }, [initialCandidates, localCandidateEdits]);
 
-  const safeIndex = Math.min(selectedInvoiceIndex, Math.max(0, invoices.length - 1));
-  const activeSlip = invoices[safeIndex] ?? invoices[0];
-
   const [activeAction, setActiveAction] = useState<"seller" | "generator" | "fx" | "sync" | null>(
     null,
   );
   const [downloading, setDownloading] = useState(false);
-  const [editingFx, setEditingFx] = useState(false);
+  const [editingSlipId, setEditingSlipId] = useState<number | null>(null);
   const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, clearMessages, run } = useAsyncAction();
 
   const sellerForm = useForm<SellerFormValues>({
@@ -119,7 +113,7 @@ export function InvoicesWorkspace({
 
   const fxForm = useForm<InlineFxValues>({
     resolver: zodResolver(invoiceSlipFxSchema),
-    defaultValues: { exchangeRate: activeSlip?.exchangeRate ?? 82.15 },
+    defaultValues: { exchangeRate: invoices[0]?.exchangeRate ?? 82.15 },
     mode: "onTouched",
   });
 
@@ -133,48 +127,33 @@ export function InvoicesWorkspace({
     [candidatesList, watchedCandidateId, settings.candidateId, settings.candidate],
   );
 
-  const liveSettings: InvoiceSettingsDTO = useMemo(
-    () => ({
-      ...settings,
-      candidateId: selectedCandidate.id,
-      candidate: selectedCandidate,
-      slipCount:
-        typeof watchedGenerator.slipCount === "number" &&
-        Number.isFinite(watchedGenerator.slipCount)
-          ? watchedGenerator.slipCount
-          : settings.slipCount,
-      lastMonthYear:
-        typeof watchedGenerator.lastMonthYear === "number" &&
-        Number.isFinite(watchedGenerator.lastMonthYear)
-          ? watchedGenerator.lastMonthYear
-          : settings.lastMonthYear,
-      lastMonthMonth:
-        typeof watchedGenerator.lastMonthMonth === "number" &&
-        Number.isFinite(watchedGenerator.lastMonthMonth)
-          ? watchedGenerator.lastMonthMonth
-          : settings.lastMonthMonth,
-      lastMonthDay:
-        typeof watchedGenerator.lastMonthDay === "number" &&
-        Number.isFinite(watchedGenerator.lastMonthDay)
-          ? watchedGenerator.lastMonthDay
-          : settings.lastMonthDay,
-      prefix: watchedGenerator.prefix ?? settings.prefix,
-      baseInvoiceNumber:
-        typeof watchedGenerator.baseInvoiceNumber === "number" &&
-        Number.isFinite(watchedGenerator.baseInvoiceNumber)
-          ? watchedGenerator.baseInvoiceNumber
-          : settings.baseInvoiceNumber,
-      minStep:
-        typeof watchedGenerator.minStep === "number" && Number.isFinite(watchedGenerator.minStep)
-          ? watchedGenerator.minStep
-          : settings.minStep,
-      maxStep:
-        typeof watchedGenerator.maxStep === "number" && Number.isFinite(watchedGenerator.maxStep)
-          ? watchedGenerator.maxStep
-          : settings.maxStep,
-    }),
-    [settings, selectedCandidate, watchedGenerator],
+  const anchorDateValue = formatAnchorDateString(
+    watchedGenerator.lastMonthYear ?? settings.lastMonthYear,
+    watchedGenerator.lastMonthMonth ?? settings.lastMonthMonth,
+    watchedGenerator.lastMonthDay ?? settings.lastMonthDay,
   );
+
+  const anchorDateError =
+    generatorForm.formState.errors.lastMonthYear?.message ??
+    generatorForm.formState.errors.lastMonthMonth?.message ??
+    generatorForm.formState.errors.lastMonthDay?.message;
+
+  function handleAnchorDateChange(formattedDate: string): void {
+    const parsed = parseTaxhoaDate(formattedDate);
+    if (!parsed) return;
+    generatorForm.setValue("lastMonthYear", parsed.getFullYear(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    generatorForm.setValue("lastMonthMonth", parsed.getMonth() + 1, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+    generatorForm.setValue("lastMonthDay", parsed.getDate(), {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
+  }
 
   function handleCandidateUpserted(saved: CandidateDTO): void {
     setLocalCandidateEdits((prev) => new Map(prev).set(saved.id, saved));
@@ -216,7 +195,7 @@ export function InvoicesWorkspace({
     };
     const res = await run(() => updateInvoiceSettingsAction(payload, true), {
       fallbackError: "Failed to regenerate invoice slips.",
-      successMessage: "Invoice settings saved & slips regenerated with live FX rates.",
+      successMessage: "Invoice settings saved & slips regenerated from latest DB invoice number.",
     });
     setActiveAction(null);
     if (res?.ok) {
@@ -235,32 +214,31 @@ export function InvoicesWorkspace({
     setActiveAction(null);
   }
 
-  async function onSaveInlineFx(values: InlineFxValues): Promise<void> {
-    if (!activeSlip) return;
+  async function onSaveInlineFx(slip: InvoiceSlipDTO, values: InlineFxValues): Promise<void> {
     clearMessages();
     setActiveAction("fx");
     const res = await run(
       () =>
         updateInvoiceSlipAction({
-          id: activeSlip.id,
-          invoiceNo: activeSlip.invoiceNo,
-          monthLabel: activeSlip.monthLabel,
-          buyer: activeSlip.buyer,
-          issueDate: activeSlip.issueDate,
-          dueDate: activeSlip.dueDate,
-          paymentDate: activeSlip.paymentDate,
-          dueDateIso: activeSlip.dueDateIso,
+          id: slip.id,
+          invoiceNo: slip.invoiceNo,
+          monthLabel: slip.monthLabel,
+          buyer: slip.buyer,
+          issueDate: slip.issueDate,
+          dueDate: slip.dueDate,
+          paymentDate: slip.paymentDate,
+          dueDateIso: slip.dueDateIso,
           exchangeRate: values.exchangeRate,
         }),
       {
         fallbackError: "Failed to update FX rate.",
-        successMessage: `Updated FX rate for ${activeSlip.monthLabel}.`,
+        successMessage: `Updated FX rate for ${slip.monthLabel}.`,
       },
     );
     setActiveAction(null);
     if (res?.ok) {
       fxForm.reset(values);
-      setEditingFx(false);
+      setEditingSlipId(null);
     }
   }
 
@@ -270,14 +248,19 @@ export function InvoicesWorkspace({
     setErrorMsg(null);
     try {
       const { buildInvoicePdf } = await import("@/lib/pdf/invoice");
+      const hydratedSettings: InvoiceSettingsDTO = {
+        ...settings,
+        candidateId: selectedCandidate.id,
+        candidate: selectedCandidate,
+      };
       for (const slip of targets) {
         const hydratedSlip: InvoiceSlipDTO = {
           ...slip,
-          buyer: liveSettings.buyerCompany,
+          buyer: settings.buyerCompany,
           amountInr: formatInrAmount(selectedCandidate.monthlyCompensationInr),
           amountUsd: formatUsdFromInr(selectedCandidate.monthlyCompensationInr, slip.exchangeRate),
         };
-        const doc = buildInvoicePdf({ settings: liveSettings, slip: hydratedSlip });
+        const doc = buildInvoicePdf({ settings: hydratedSettings, slip: hydratedSlip });
         doc.save(`Invoice - ${hydratedSlip.buyer} - ${hydratedSlip.dueDateIso}.pdf`);
       }
     } catch (err) {
@@ -288,9 +271,6 @@ export function InvoicesWorkspace({
   }
 
   const liveAmountInr = formatInrAmount(selectedCandidate.monthlyCompensationInr);
-  const activeAmountUsd = activeSlip
-    ? formatUsdFromInr(selectedCandidate.monthlyCompensationInr, activeSlip.exchangeRate)
-    : "0.00 USD";
 
   return (
     <div className="flex flex-col gap-4 sm:gap-5">
@@ -412,7 +392,7 @@ export function InvoicesWorkspace({
             <CardHeader className="border-b">
               <CardTitle>Generator Settings</CardTitle>
               <CardDescription>
-                Configure slip count, anchor month, and invoice numbering. Fields marked{" "}
+                Pick slip count and anchor due date. Fields marked{" "}
                 <span className="text-destructive">*</span> are required.
               </CardDescription>
               <CardAction>
@@ -435,65 +415,26 @@ export function InvoicesWorkspace({
                     max={24}
                     required
                   />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="baseInvoiceNumber"
-                    id="inv-base"
-                    label="Base Invoice #"
-                    min={1}
-                    required
-                  />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="lastMonthYear"
-                    id="inv-year"
-                    label="Anchor Year"
-                    min={2000}
-                    max={2100}
-                    required
-                  />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="lastMonthMonth"
-                    id="inv-month"
-                    label="Anchor Month"
-                    min={1}
-                    max={12}
-                    required
-                  />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="lastMonthDay"
-                    id="inv-day"
-                    label="Due Day"
-                    min={1}
-                    max={31}
-                    required
-                  />
-                  <RhfTextField
-                    control={generatorForm.control}
-                    name="prefix"
-                    id="inv-prefix"
-                    label="Invoice Prefix"
-                    required
-                  />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="minStep"
-                    id="inv-min-step"
-                    label="Min Step"
-                    min={1}
-                    required
-                  />
-                  <RhfNumberField
-                    control={generatorForm.control}
-                    name="maxStep"
-                    id="inv-max-step"
-                    label="Max Step"
-                    min={1}
+                  <DatePickerField
+                    id="inv-anchor-date"
+                    label="Anchor Due Date"
+                    value={anchorDateValue}
+                    onChange={handleAnchorDateChange}
+                    error={anchorDateError}
                     required
                   />
                 </FieldGroup>
+
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2.5 text-xs text-muted-foreground">
+                  <Badge variant="outline" className="font-mono">
+                    Prefix: {settings.prefix}
+                  </Badge>
+                  <Badge variant="outline" className="font-mono">
+                    Step: {settings.minStep.toLocaleString("en-IN")}–
+                    {settings.maxStep.toLocaleString("en-IN")}
+                  </Badge>
+                  <span>Base # auto-derived from last DB invoice</span>
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button
@@ -524,268 +465,146 @@ export function InvoicesWorkspace({
               </form>
             </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader className="border-b">
-              <CardTitle>Stored Monthly Slips</CardTitle>
-              <CardDescription>Select a slip to preview or edit its FX rate</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-2">
-              {invoices.map((slip, idx) => (
-                <div
-                  key={slip.id}
-                  className={cn(
-                    "flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3 transition-colors",
-                    idx === safeIndex
-                      ? "border-primary bg-muted/60"
-                      : "hover:border-muted-foreground/40",
-                  )}
-                >
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedInvoiceIndex(idx);
-                      setEditingFx(false);
-                    }}
-                    className="min-w-0 flex-1 cursor-pointer text-left"
-                  >
-                    <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
-                      <span>{slip.monthLabel}</span>
-                      <Badge variant="secondary" className="font-mono">
-                        {slip.invoiceNo}
-                      </Badge>
-                    </div>
-                    <div className="mt-0.5 text-xs text-muted-foreground">
-                      {liveAmountInr} &rarr;{" "}
-                      {formatUsdFromInr(
-                        selectedCandidate.monthlyCompensationInr,
-                        slip.exchangeRate,
-                      )}{" "}
-                      ({slip.rateText})
-                    </div>
-                  </button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => downloadSlips([slip])}
-                  >
-                    <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-                    <span>PDF</span>
-                  </Button>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
         </div>
 
-        <div className="lg:col-span-7">
-          {activeSlip ? (
-            <Card>
-              <CardHeader className="border-b">
-                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div>
-                    <CardTitle>Live Invoice Preview &mdash; {activeSlip.monthLabel}</CardTitle>
-                    <CardDescription>
-                      Due {activeSlip.dueDate} &middot; {activeSlip.rateText}
-                    </CardDescription>
-                  </div>
+        <Card className="lg:col-span-7">
+          <CardHeader className="border-b">
+            <CardTitle>Stored Monthly Slips</CardTitle>
+            <CardDescription>
+              Edit individual FX rates or download PDFs directly for any month
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-2.5">
+            {invoices.length === 0 ? (
+              <div className="py-8 text-center text-sm text-muted-foreground">
+                No invoice slips generated yet.
+              </div>
+            ) : (
+              invoices.map((slip) => {
+                const isEditingThis = editingSlipId === slip.id;
+                return (
+                  <div
+                    key={slip.id}
+                    className="flex flex-col gap-2.5 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                        <span>{slip.monthLabel}</span>
+                        <Badge variant="secondary" className="font-mono">
+                          {slip.invoiceNo}
+                        </Badge>
+                        <Badge variant="outline" className="font-mono text-xs">
+                          Due {slip.dueDate}
+                        </Badge>
+                      </div>
+                      <div className="mt-0.5 text-xs text-muted-foreground">
+                        {liveAmountInr} &rarr;{" "}
+                        {formatUsdFromInr(
+                          selectedCandidate.monthlyCompensationInr,
+                          slip.exchangeRate,
+                        )}{" "}
+                        ({slip.rateText})
+                      </div>
+                    </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    {editingFx ? (
-                      <form
-                        onSubmit={fxForm.handleSubmit(onSaveInlineFx)}
-                        noValidate
-                        className="flex flex-wrap items-start gap-1.5"
-                      >
-                        <Controller
-                          control={fxForm.control}
-                          name="exchangeRate"
-                          render={({ field, fieldState }) => (
-                            <Field
-                              data-invalid={Boolean(fieldState.error) || undefined}
-                              className="w-32"
-                            >
-                              <Input
-                                aria-label="USD to INR FX rate"
-                                aria-invalid={Boolean(fieldState.error) || undefined}
-                                type="number"
-                                step="0.00001"
-                                className="h-7 text-xs"
-                                value={
-                                  typeof field.value === "number" && Number.isFinite(field.value)
-                                    ? String(field.value)
-                                    : ""
-                                }
-                                onChange={(e) => {
-                                  const raw = e.target.value;
-                                  field.onChange(raw.trim() === "" ? Number.NaN : Number(raw));
-                                }}
-                                onBlur={field.onBlur}
-                              />
-                              {fieldState.error ? (
-                                <FieldError className="text-xs">
-                                  {fieldState.error.message}
-                                </FieldError>
-                              ) : null}
-                            </Field>
-                          )}
-                        />
-                        <Button
-                          type="submit"
-                          size="sm"
-                          disabled={!fxForm.formState.isDirty || activeAction === "fx"}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isEditingThis ? (
+                        <form
+                          onSubmit={fxForm.handleSubmit((values) => onSaveInlineFx(slip, values))}
+                          noValidate
+                          className="flex flex-wrap items-start gap-1.5"
                         >
-                          {activeAction === "fx" ? (
-                            <Spinner data-icon="inline-start" />
-                          ) : (
-                            <HugeiconsIcon icon={Tick02Icon} data-icon="inline-start" />
-                          )}
-                          <span>Save</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => {
-                            fxForm.reset({ exchangeRate: activeSlip.exchangeRate });
-                            setEditingFx(false);
-                          }}
-                        >
-                          <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
-                          <span>Cancel</span>
-                        </Button>
-                      </form>
-                    ) : (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          fxForm.reset({ exchangeRate: activeSlip.exchangeRate });
-                          setEditingFx(true);
-                        }}
-                      >
-                        <HugeiconsIcon icon={PencilEdit02Icon} data-icon="inline-start" />
-                        <span>Edit FX</span>
-                      </Button>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => downloadSlips([activeSlip])}
-                      disabled={downloading}
-                    >
-                      {downloading ? (
-                        <Spinner data-icon="inline-start" />
+                          <Controller
+                            control={fxForm.control}
+                            name="exchangeRate"
+                            render={({ field, fieldState }) => (
+                              <Field
+                                data-invalid={Boolean(fieldState.error) || undefined}
+                                className="w-28"
+                              >
+                                <Input
+                                  aria-label={`USD to INR FX rate for ${slip.monthLabel}`}
+                                  aria-invalid={Boolean(fieldState.error) || undefined}
+                                  type="number"
+                                  step="0.00001"
+                                  className="h-7 text-xs"
+                                  value={
+                                    typeof field.value === "number" && Number.isFinite(field.value)
+                                      ? String(field.value)
+                                      : ""
+                                  }
+                                  onChange={(e) => {
+                                    const raw = e.target.value;
+                                    field.onChange(raw.trim() === "" ? Number.NaN : Number(raw));
+                                  }}
+                                  onBlur={field.onBlur}
+                                />
+                                {fieldState.error ? (
+                                  <FieldError className="text-xs">
+                                    {fieldState.error.message}
+                                  </FieldError>
+                                ) : null}
+                              </Field>
+                            )}
+                          />
+                          <Button
+                            type="submit"
+                            size="sm"
+                            disabled={!fxForm.formState.isDirty || activeAction === "fx"}
+                          >
+                            {activeAction === "fx" ? (
+                              <Spinner data-icon="inline-start" />
+                            ) : (
+                              <HugeiconsIcon icon={Tick02Icon} data-icon="inline-start" />
+                            )}
+                            <span>Save</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              fxForm.reset({ exchangeRate: slip.exchangeRate });
+                              setEditingSlipId(null);
+                            }}
+                          >
+                            <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
+                            <span>Cancel</span>
+                          </Button>
+                        </form>
                       ) : (
-                        <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              fxForm.reset({ exchangeRate: slip.exchangeRate });
+                              setEditingSlipId(slip.id);
+                            }}
+                          >
+                            <HugeiconsIcon icon={PencilEdit02Icon} data-icon="inline-start" />
+                            <span>Edit FX</span>
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => downloadSlips([slip])}
+                            disabled={downloading}
+                          >
+                            <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
+                            <span>PDF</span>
+                          </Button>
+                        </>
                       )}
-                      <span>Download PDF</span>
-                    </Button>
-                  </div>
-                </div>
-              </CardHeader>
-              <CardContent className="overflow-x-auto p-3 sm:p-6">
-                <div className="min-w-[540px] rounded-lg border bg-white p-5 text-xs text-zinc-900 shadow-xs sm:p-7">
-                  <div className="mb-6 text-sm font-bold tracking-[0.35em] text-zinc-500 uppercase">
-                    I N V O I C E
-                  </div>
-
-                  <div className="mb-6 grid grid-cols-3 gap-4">
-                    <div>
-                      <div className="mb-1 font-bold text-black">Seller</div>
-                      <div>{selectedCandidate.fullName}</div>
-                      <div>{selectedCandidate.addressLine1}</div>
-                      <div>
-                        {selectedCandidate.city}, {selectedCandidate.pinCode}
-                      </div>
-                      <div>Tax ID: {selectedCandidate.taxId}</div>
-                    </div>
-                    <div>
-                      <div className="mb-1 font-bold text-black">Buyer</div>
-                      <div>{settings.buyerCompany}</div>
-                      <div>{settings.buyerAddress}</div>
-                      <div>Tax ID: {settings.buyerTaxId}</div>
-                    </div>
-                    <div className="flex flex-col gap-0.5">
-                      <div>
-                        <span className="font-bold">No.</span> {activeSlip.invoiceNo}
-                      </div>
-                      <div>
-                        <span className="font-bold">Issue Date:</span> {activeSlip.issueDate}
-                      </div>
-                      <div>
-                        <span className="font-bold">Due Date:</span> {activeSlip.dueDate}
-                      </div>
                     </div>
                   </div>
-
-                  <div className="mb-5 grid grid-cols-3 gap-4">
-                    <div>
-                      <div className="font-bold">Contract</div>
-                      <div>Traditional</div>
-                    </div>
-                    <div>
-                      <div className="font-bold">Scope</div>
-                      <div>{selectedCandidate.role}</div>
-                    </div>
-                  </div>
-
-                  <div className="mb-5">
-                    <div className="grid grid-cols-3 border-b border-zinc-800 pb-1 text-[10px] font-bold uppercase">
-                      <div>Item</div>
-                      <div>Amount (INR)</div>
-                      <div className="text-right">Amount</div>
-                    </div>
-                    <div className="grid grid-cols-3 pt-2">
-                      <div className="font-semibold">{selectedCandidate.role}</div>
-                      <div>{liveAmountInr}</div>
-                      <div className="text-right">{activeAmountUsd}</div>
-                    </div>
-                  </div>
-
-                  <div className="mb-6">
-                    <div className="border-b border-zinc-800 pb-1 text-[10px] font-bold uppercase">
-                      Exchange Rate
-                    </div>
-                    <div className="grid grid-cols-3 pt-2">
-                      <div>USD to INR</div>
-                      <div className="col-span-2">{activeSlip.rateText}</div>
-                    </div>
-                  </div>
-
-                  <div className="mb-4 flex overflow-hidden rounded">
-                    <div className="flex flex-[58%] items-center justify-between bg-[#ededed] px-5 py-3">
-                      <div>
-                        <div className="text-[9px] text-zinc-500 uppercase">Subtotal</div>
-                        <div className="text-base font-bold">{activeAmountUsd}</div>
-                      </div>
-                      <div className="text-sm">+</div>
-                      <div>
-                        <div className="text-[9px] text-zinc-500 uppercase">Tax (%)</div>
-                        <div className="text-base font-bold">0.00 USD</div>
-                      </div>
-                    </div>
-                    <div className="flex-[42%] bg-[#b5b5b5] px-5 py-3 text-right">
-                      <div className="text-[9px] text-zinc-700 uppercase">Total</div>
-                      <div className="text-base font-bold">{activeAmountUsd}</div>
-                    </div>
-                  </div>
-
-                  <div className="mb-3 bg-[#f2f2f2] px-3 py-1.5 font-bold">Notes:</div>
-                  <div className="mb-6">
-                    <span className="mr-4 font-bold">Contractor payment date:</span>
-                    <span className="text-zinc-600">{activeSlip.paymentDate}</span>
-                  </div>
-
-                  <Separator className="mb-3 bg-zinc-200" />
-                  <div className="text-[9px] text-zinc-500">{settings.companyAddress}</div>
-                </div>
-              </CardContent>
-            </Card>
-          ) : null}
-        </div>
+                );
+              })
+            )}
+          </CardContent>
+        </Card>
       </div>
     </div>
   );

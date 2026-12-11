@@ -9,7 +9,6 @@ export const taxhoaSettings = sqliteTable(
       .notNull()
       .references(() => candidates.id, { onDelete: "restrict" }),
     offerDate: text("offer_date").notNull(),
-    offerDeadline: text("offer_deadline").notNull(),
     joiningDate: text("joining_date").notNull(),
     relievingDate: text("relieving_date").notNull(),
     issueDate: text("issue_date").notNull(),

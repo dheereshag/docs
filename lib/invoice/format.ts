@@ -19,6 +19,26 @@ export function formatUsdFromInr(inrAmount: number, rate: number): string {
   })} USD`;
 }
 
+export function computeNextBaseInvoiceNumber(
+  lastInvoiceNo?: string | null,
+  randomFn: () => number = Math.random,
+): number {
+  const { minStep, maxStep, defaultBaseInvoiceNumber } = INVOICE_FIXED;
+  if (!lastInvoiceNo) {
+    return defaultBaseInvoiceNumber;
+  }
+  const match = lastInvoiceNo.trim().match(/(\d+)$/);
+  if (!match) {
+    return defaultBaseInvoiceNumber;
+  }
+  const lastNum = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(lastNum) || lastNum <= 0) {
+    return defaultBaseInvoiceNumber;
+  }
+  const step = Math.floor(randomFn() * (maxStep - minStep + 1)) + minStep;
+  return lastNum + step;
+}
+
 function createSeededRng(seed?: number | string | null): () => number {
   if (seed === null || seed === undefined) {
     return Math.random;
@@ -42,10 +62,10 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
     endYear,
     endMonth,
     dueDay,
-    prefix,
-    baseInvoiceNumber,
-    minStep,
-    maxStep,
+    prefix = INVOICE_FIXED.prefix,
+    baseInvoiceNumber = INVOICE_FIXED.defaultBaseInvoiceNumber,
+    minStep = INVOICE_FIXED.minStep,
+    maxStep = INVOICE_FIXED.maxStep,
     buyer = INVOICE_FIXED.buyerCompany,
     defaultExchangeRate = DEFAULT_OFFLINE_SEED_RATE,
     seed = "docs-ssot",

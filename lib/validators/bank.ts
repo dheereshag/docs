@@ -1,70 +1,68 @@
 import * as z from "zod";
 import { collapseMultilineWhitespace, collapseWhitespace } from "@/lib/candidates/format";
 
-function requiredString(message: string, minLength = 1) {
-  return z
-    .string()
-    .transform(collapseWhitespace)
-    .refine((val) => val.length >= minLength, { error: message });
+function requiredText(error: string, minLength = 1) {
+  return z.string({ error }).overwrite(collapseWhitespace).min(minLength, { error });
 }
 
+const slugSchema = z
+  .string({ error: "Slug is required" })
+  .overwrite((val) => collapseWhitespace(val).toLowerCase())
+  .min(2, { error: "Slug must be at least 2 characters" })
+  .regex(/^[a-z0-9-]+$/, { error: "Slug must contain lowercase letters, numbers, or hyphens" });
+
 export const bankSchema = z.object({
-  id: z.number().int().positive().optional(),
-  candidateId: z.number({ error: "Candidate is required" }).int().positive("Candidate is required"),
-  slug: z
-    .string()
-    .transform((val) => collapseWhitespace(val).toLowerCase())
-    .refine((val) => val.length >= 2, { error: "Slug must be at least 2 characters" })
-    .refine((val) => /^[a-z0-9-]+$/.test(val), {
-      error: "Slug must contain lowercase letters, numbers, or hyphens",
-    }),
-  displayName: requiredString("Bank display name is required"),
-  footerLabel: requiredString("Footer label is required"),
-  accountType: requiredString("Account type is required"),
-  accountNumber: requiredString("Account number is required"),
-  branch: requiredString("Branch is required"),
-  ifsc: requiredString("IFSC must be at least 4 characters", 4),
-  currency: requiredString("Currency must be 3-5 characters", 3).refine((val) => val.length <= 5, {
+  id: z.int({ error: "Invalid bank id" }).positive().optional(),
+  candidateId: z
+    .int({ error: "Candidate is required" })
+    .positive({ error: "Candidate is required" }),
+  slug: slugSchema,
+  displayName: requiredText("Bank display name is required"),
+  footerLabel: requiredText("Footer label is required"),
+  accountType: requiredText("Account type is required"),
+  accountNumber: requiredText("Account number is required"),
+  branch: requiredText("Branch is required"),
+  ifsc: requiredText("IFSC must be at least 4 characters", 4),
+  currency: requiredText("Currency must be 3-5 characters", 3).max(5, {
     error: "Currency must be 3-5 characters",
   }),
   openingBalance: z.number({ error: "Opening balance must be a valid number" }),
   page1ItemCount: z
-    .number({ error: "Page 1 rows is required" })
-    .int("Page 1 rows must be a whole number")
-    .min(1, "At least 1 row")
-    .max(30, "At most 30 rows"),
-  expectedTxnCount: z.number().int().min(0),
-  password: z.string().transform(collapseWhitespace),
-  logoPath: z.string().transform(collapseWhitespace).nullable().optional(),
-  watermarkPath: z.string().transform(collapseWhitespace).nullable().optional(),
-  pdfCreator: requiredString("PDF creator is required"),
-  pdfProducer: requiredString("PDF producer is required"),
+    .int({ error: "Page 1 rows must be a whole number" })
+    .min(1, { error: "At least 1 row" })
+    .max(30, { error: "At most 30 rows" }),
+  expectedTxnCount: z.int().min(0),
+  password: z.string().overwrite(collapseWhitespace),
+  logoPath: z.string().overwrite(collapseWhitespace).nullable().optional(),
+  watermarkPath: z.string().overwrite(collapseWhitespace).nullable().optional(),
+  pdfCreator: requiredText("PDF creator is required"),
+  pdfProducer: requiredText("PDF producer is required"),
 });
 
 export const bankCreateSchema = z.object({
-  candidateId: z.number({ error: "Candidate is required" }).int().positive("Candidate is required"),
-  slug: z
-    .string()
-    .transform((val) => collapseWhitespace(val).toLowerCase())
-    .refine((val) => val.length >= 2, { error: "Slug must be at least 2 characters" })
-    .refine((val) => /^[a-z0-9-]+$/.test(val), {
-      error: "Slug must contain lowercase letters, numbers, or hyphens",
-    }),
-  displayName: requiredString("Bank display name is required"),
-  accountNumber: requiredString("Account number is required"),
-  ifsc: requiredString("IFSC must be at least 4 characters", 4),
-  branch: requiredString("Branch is required"),
+  candidateId: z
+    .int({ error: "Candidate is required" })
+    .positive({ error: "Candidate is required" }),
+  slug: slugSchema,
+  displayName: requiredText("Bank display name is required"),
+  accountNumber: requiredText("Account number is required"),
+  ifsc: requiredText("IFSC must be at least 4 characters", 4),
+  branch: requiredText("Branch is required"),
 });
 
 export const bankTransactionSchema = z.object({
-  id: z.number().int().positive().optional(),
-  bankId: z.number().int().positive(),
-  sortOrder: z.number().int().min(0),
-  txnDate: requiredString("Transaction date is required"),
+  id: z.int({ error: "Invalid transaction id" }).positive().optional(),
+  bankId: z.int().positive(),
+  sortOrder: z.int().min(0),
+  txnDate: requiredText("Transaction date is required"),
   details: z
-    .string()
-    .transform(collapseMultilineWhitespace)
-    .refine((val) => val.length >= 1, { error: "Transaction details are required" }),
-  debit: z.number({ error: "Debit must be a valid number" }).min(0, "Debit cannot be negative"),
-  credit: z.number({ error: "Credit must be a valid number" }).min(0, "Credit cannot be negative"),
+    .string({ error: "Transaction details are required" })
+    .overwrite(collapseMultilineWhitespace)
+    .min(1, { error: "Transaction details are required" }),
+  debit: z
+    .number({ error: "Debit must be a valid number" })
+    .min(0, { error: "Debit cannot be negative" }),
+  credit: z
+    .number({ error: "Credit must be a valid number" })
+    .min(0, { error: "Credit cannot be negative" }),
 });
