@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
 import {
+  AlertCircleIcon,
   Calendar03Icon,
   FloppyDiskIcon,
   RotateLeft01Icon,
@@ -123,7 +124,10 @@ export function TaxhoaConfigForm({
                       <span className="font-semibold text-foreground">Candidate</span>
                       {errorCounts.candidate > 0 ? (
                         <Badge variant="destructive">
-                          {errorCounts.candidate} error{errorCounts.candidate > 1 ? "s" : ""}
+                          <HugeiconsIcon icon={AlertCircleIcon} data-icon="inline-start" />
+                          <span>
+                            {errorCounts.candidate} error{errorCounts.candidate > 1 ? "s" : ""}
+                          </span>
                         </Badge>
                       ) : null}
                     </div>
@@ -164,7 +168,10 @@ export function TaxhoaConfigForm({
                       <span className="font-semibold text-foreground">Employment Dates</span>
                       {errorCounts.dates > 0 ? (
                         <Badge variant="destructive">
-                          {errorCounts.dates} error{errorCounts.dates > 1 ? "s" : ""}
+                          <HugeiconsIcon icon={AlertCircleIcon} data-icon="inline-start" />
+                          <span>
+                            {errorCounts.dates} error{errorCounts.dates > 1 ? "s" : ""}
+                          </span>
                         </Badge>
                       ) : null}
                     </div>

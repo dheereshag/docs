@@ -4,7 +4,12 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
-import { Cancel01Icon, LockIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import {
+  Cancel01Icon,
+  LeftToRightListDashIcon,
+  LockIcon,
+  PlusSignIcon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { upsertBankAction } from "@/app/actions/bank";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
@@ -257,7 +262,10 @@ export function BanksDirectory({
                         <span>Protected</span>
                       </Badge>
                     ) : null}
-                    <Badge variant="secondary">{ledger.transactions.length} txns</Badge>
+                    <Badge variant="secondary">
+                      <HugeiconsIcon icon={LeftToRightListDashIcon} data-icon="inline-start" />
+                      <span>{ledger.transactions.length} txns</span>
+                    </Badge>
                   </div>
                 </CardHeader>
                 <CardContent className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">

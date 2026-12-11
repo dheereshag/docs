@@ -1,7 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PencilEdit02Icon, PlusSignIcon, User02Icon } from "@hugeicons/core-free-icons";
+import {
+  PencilEdit02Icon,
+  PlusSignIcon,
+  User02Icon,
+  Wallet01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateFormModal } from "@/components/candidates/candidate-form-modal";
 import { Badge } from "@/components/ui/badge";
@@ -117,7 +122,8 @@ export function CandidateSelector({
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-semibold text-foreground">{selected.fullName}</span>
             <Badge variant="secondary" className="font-mono tabular-nums">
-              {formatSalaryInr(selected.monthlyCompensationInr)}
+              <HugeiconsIcon icon={Wallet01Icon} data-icon="inline-start" />
+              <span>{formatSalaryInr(selected.monthlyCompensationInr)}</span>
             </Badge>
           </div>
           <div>

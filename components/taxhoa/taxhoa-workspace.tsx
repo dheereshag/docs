@@ -209,7 +209,7 @@ export function TaxhoaWorkspace({
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
       <div className="grid items-start gap-5 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-5">
           <TaxhoaConfigForm
             control={control}
             errors={errors}
@@ -231,7 +231,7 @@ export function TaxhoaWorkspace({
           />
         </div>
 
-        <Card className="lg:col-span-5">
+        <Card className="lg:col-span-7">
           <CardHeader className="border-b">
             <CardTitle className="text-lg font-semibold tracking-tight">PDF Exports</CardTitle>
             <CardDescription>

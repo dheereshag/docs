@@ -2,10 +2,14 @@
 
 import { useState } from "react";
 import {
+  BankIcon,
   Delete02Icon,
+  File01Icon,
+  Invoice01Icon,
   PencilEdit02Icon,
   PlusSignIcon,
   User02Icon,
+  Wallet01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { deleteCandidateAction } from "@/app/actions/candidate";
@@ -94,7 +98,8 @@ export function CandidateManager({
                       <p className="text-xs text-muted-foreground">{candidate.role}</p>
                     </div>
                     <Badge variant="secondary" className="font-mono tabular-nums">
-                      {formatSalaryInr(candidate.monthlyCompensationInr)}
+                      <HugeiconsIcon icon={Wallet01Icon} data-icon="inline-start" />
+                      <span>{formatSalaryInr(candidate.monthlyCompensationInr)}</span>
                     </Badge>
                   </div>
 
@@ -111,9 +116,18 @@ export function CandidateManager({
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <Badge variant="outline">TaxHoa: {candidate.usage.taxhoa}</Badge>
-                    <Badge variant="outline">Invoices: {candidate.usage.invoices}</Badge>
-                    <Badge variant="outline">Banks: {candidate.usage.banks}</Badge>
+                    <Badge variant="outline">
+                      <HugeiconsIcon icon={File01Icon} data-icon="inline-start" />
+                      <span>TaxHoa: {candidate.usage.taxhoa}</span>
+                    </Badge>
+                    <Badge variant="outline">
+                      <HugeiconsIcon icon={Invoice01Icon} data-icon="inline-start" />
+                      <span>Invoices: {candidate.usage.invoices}</span>
+                    </Badge>
+                    <Badge variant="outline">
+                      <HugeiconsIcon icon={BankIcon} data-icon="inline-start" />
+                      <span>Banks: {candidate.usage.banks}</span>
+                    </Badge>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <Button

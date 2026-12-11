@@ -6,6 +6,7 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   Cancel01Icon,
   FloppyDiskIcon,
+  Invoice01Icon,
   PencilEdit02Icon,
   RefreshIcon,
   RotateLeft01Icon,
@@ -384,7 +385,7 @@ export function InvoicesWorkspace({
                 noValidate
                 className="flex flex-col gap-4"
               >
-                <FieldGroup className="grid gap-3 sm:grid-cols-2">
+                <FieldGroup className="grid gap-3 sm:grid-cols-3">
                   <RhfNumberField
                     control={generatorForm.control}
                     name="slipCount"
@@ -393,6 +394,7 @@ export function InvoicesWorkspace({
                     min={1}
                     max={24}
                     required
+                    containerClassName="sm:col-span-1"
                   />
                   <DatePickerField
                     id="inv-anchor-date"
@@ -401,6 +403,7 @@ export function InvoicesWorkspace({
                     onChange={handleAnchorDateChange}
                     error={anchorDateError}
                     required
+                    containerClassName="sm:col-span-2"
                   />
                 </FieldGroup>
 
@@ -460,7 +463,8 @@ export function InvoicesWorkspace({
                       <>
                         <span>{slip.monthLabel}</span>
                         <Badge variant="secondary" className="font-mono">
-                          {slip.invoiceNo}
+                          <HugeiconsIcon icon={Invoice01Icon} data-icon="inline-start" />
+                          <span>{slip.invoiceNo}</span>
                         </Badge>
                       </>
                     }

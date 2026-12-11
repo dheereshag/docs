@@ -8,6 +8,7 @@ import {
   FloppyDiskIcon,
   PlusSignIcon,
   RotateLeft01Icon,
+  User02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { upsertCandidateAction } from "@/app/actions/candidate";
@@ -137,7 +138,8 @@ export function CandidateFormModal({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
             <span className="text-muted-foreground">Full Name</span>
             <Badge variant="outline" className="font-medium">
-              {derivedFullName || "Enter first and last name"}
+              <HugeiconsIcon icon={User02Icon} data-icon="inline-start" />
+              <span>{derivedFullName || "Enter first and last name"}</span>
             </Badge>
           </div>
 
