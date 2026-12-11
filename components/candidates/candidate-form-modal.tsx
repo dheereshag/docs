@@ -64,7 +64,8 @@ export function CandidateFormModal({
   const form = useForm<CandidateFormValues>({
     resolver: zodResolver(candidateSchema),
     defaultValues: toDefaultValues(candidate),
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const {
@@ -125,9 +126,8 @@ export function CandidateFormModal({
             />
           </div>
           <DialogDescription>
-            Stored once in <code className="font-mono">candidates</code> and shared across TaxHoa,
-            Invoices, and Banks. Fields marked <span className="text-destructive">*</span> are
-            required.
+            Shared across TaxHoa, Invoices, and Bank Statements. Fields marked{" "}
+            <span className="text-destructive">*</span> are required.
           </DialogDescription>
         </DialogHeader>
 
@@ -135,7 +135,7 @@ export function CandidateFormModal({
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-            <span className="text-muted-foreground">Derived Full Name</span>
+            <span className="text-muted-foreground">Full Name</span>
             <Badge variant="outline" className="font-medium">
               {derivedFullName || "Enter first and last name"}
             </Badge>

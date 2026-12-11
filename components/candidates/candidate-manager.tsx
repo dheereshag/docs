@@ -53,12 +53,10 @@ export function CandidateManager({
       <CardHeader className="border-b">
         <CardTitle className="flex items-center gap-2 text-lg">
           <HugeiconsIcon icon={User02Icon} className="size-4 text-primary" />
-          <span>Shared Candidates Directory</span>
+          <span>Candidates</span>
         </CardTitle>
         <CardDescription>
-          Single source of truth in <code className="font-mono">data/studio.db</code> referenced via{" "}
-          <code className="font-mono">candidate_id</code> foreign keys across TaxHoa, Invoices, and
-          Banks.
+          Shared person, address, and compensation details used across all document suites.
         </CardDescription>
         <CardAction>
           <Button
@@ -87,20 +85,15 @@ export function CandidateManager({
             return (
               <div
                 key={candidate.id}
-                className="flex flex-col justify-between gap-2.5 rounded-xl border bg-muted/40 p-3.5"
+                className="flex flex-col justify-between gap-2.5 rounded-xl border bg-muted/25 p-3.5"
               >
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="font-semibold text-foreground">{candidate.fullName}</span>
-                        <Badge variant="outline" className="font-mono">
-                          #{candidate.id}
-                        </Badge>
-                      </div>
+                      <span className="font-semibold text-foreground">{candidate.fullName}</span>
                       <p className="text-xs text-muted-foreground">{candidate.role}</p>
                     </div>
-                    <Badge variant="secondary" className="font-mono">
+                    <Badge variant="secondary" className="font-mono tabular-nums">
                       {formatSalaryInr(candidate.monthlyCompensationInr)}
                     </Badge>
                   </div>
@@ -109,8 +102,8 @@ export function CandidateManager({
                     {candidate.addressLine1}, {formatCandidateCityStatePin(candidate)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Tax ID / PAN:{" "}
-                    <code className="font-mono text-foreground">{candidate.taxId}</code>
+                    PAN / Tax ID:{" "}
+                    <span className="font-mono text-foreground">{candidate.taxId}</span>
                   </p>
                 </div>
 

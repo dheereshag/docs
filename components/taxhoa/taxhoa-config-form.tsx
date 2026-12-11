@@ -3,8 +3,6 @@
 import { useMemo } from "react";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
 import {
-  ArrowDown01Icon,
-  ArrowUp01Icon,
   Calendar03Icon,
   FloppyDiskIcon,
   RotateLeft01Icon,
@@ -33,7 +31,7 @@ import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
 import { RhfDatePickerField, RhfDateRangePickerField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
-import { deriveOfferDeadline, formatSalaryInr, parseTaxhoaDate } from "@/lib/taxhoa/format";
+import { formatSalaryInr, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
@@ -46,8 +44,6 @@ export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
   relievingDate: "dates",
   issueDate: "dates",
 };
-
-const ALL_SECTIONS: TaxhoaSectionKey[] = ["candidate", "dates"];
 
 export function TaxhoaConfigForm({
   control,
@@ -81,8 +77,6 @@ export function TaxhoaConfigForm({
   onReset: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }): React.JSX.Element {
-  const allOpen = openSections.length === ALL_SECTIONS.length;
-
   const errorCounts = useMemo(() => {
     const counts: Record<TaxhoaSectionKey, number> = {
       candidate: 0,
@@ -97,31 +91,17 @@ export function TaxhoaConfigForm({
 
   const offerDateParsed = parseTaxhoaDate(watchedDates.offerDate);
   const relievingDateParsed = parseTaxhoaDate(watchedDates.relievingDate);
-  const derivedDeadline = deriveOfferDeadline(watchedDates.offerDate);
 
   return (
     <Card>
       <CardHeader className="border-b">
-        <CardTitle className="text-lg font-semibold tracking-tight">Letter Configuration</CardTitle>
+        <CardTitle className="text-lg font-semibold tracking-tight">Letter Details</CardTitle>
         <CardDescription>
-          Linked via <code className="font-mono">candidate_id</code> in{" "}
-          <code className="font-mono">data/studio.db</code>. Fields marked{" "}
+          Select the candidate and employment dates. Fields marked{" "}
           <span className="text-destructive">*</span> are required.
         </CardDescription>
-        <CardAction className="flex flex-wrap items-center gap-2">
+        <CardAction>
           <FormDirtyBadge isDirty={isDirty} />
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={() => onChangeOpenSections(allOpen ? [] : ALL_SECTIONS)}
-          >
-            <HugeiconsIcon
-              icon={allOpen ? ArrowUp01Icon : ArrowDown01Icon}
-              data-icon="inline-start"
-            />
-            <span>{allOpen ? "Collapse all" : "Expand all"}</span>
-          </Button>
         </CardAction>
       </CardHeader>
 
@@ -133,14 +113,14 @@ export function TaxhoaConfigForm({
             onValueChange={(next) => onChangeOpenSections(next as TaxhoaSectionKey[])}
           >
             <AccordionItem value="candidate" className="px-4">
-              <AccordionTrigger className="py-3 hover:no-underline">
+              <AccordionTrigger className="py-3.5 hover:no-underline">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
                     <HugeiconsIcon icon={User02Icon} className="size-4" />
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">Candidate Profile</span>
+                      <span className="font-semibold text-foreground">Candidate</span>
                       {errorCounts.candidate > 0 ? (
                         <Badge variant="destructive">
                           {errorCounts.candidate} error{errorCounts.candidate > 1 ? "s" : ""}
@@ -164,6 +144,7 @@ export function TaxhoaConfigForm({
                       selectedCandidateId={field.value}
                       onSelectCandidate={field.onChange}
                       onCandidateUpserted={onCandidateUpserted}
+                      label="Candidate"
                       required
                       error={fieldState.error?.message}
                     />
@@ -173,14 +154,14 @@ export function TaxhoaConfigForm({
             </AccordionItem>
 
             <AccordionItem value="dates" className="px-4">
-              <AccordionTrigger className="py-3 hover:no-underline">
+              <AccordionTrigger className="py-3.5 hover:no-underline">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
                     <HugeiconsIcon icon={Calendar03Icon} className="size-4" />
                   </span>
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">Letter Dates</span>
+                      <span className="font-semibold text-foreground">Employment Dates</span>
                       {errorCounts.dates > 0 ? (
                         <Badge variant="destructive">
                           {errorCounts.dates} error{errorCounts.dates > 1 ? "s" : ""}
@@ -196,24 +177,13 @@ export function TaxhoaConfigForm({
               </AccordionTrigger>
               <AccordionContent className="pb-4">
                 <FieldGroup className="flex flex-col gap-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <RhfDatePickerField
-                      control={control}
-                      name="offerDate"
-                      id="th-offer"
-                      label="Offer Date"
-                      required
-                    />
-                    <div className="flex flex-col justify-end gap-1.5 rounded-lg border bg-muted/40 px-3 py-2 text-xs">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-medium text-muted-foreground">Offer Deadline</span>
-                        <Badge variant="outline">Auto (+3 days)</Badge>
-                      </div>
-                      <span className="font-semibold text-foreground">
-                        {derivedDeadline || "—"}
-                      </span>
-                    </div>
-                  </div>
+                  <RhfDatePickerField
+                    control={control}
+                    name="offerDate"
+                    id="th-offer"
+                    label="Offer Date"
+                    required
+                  />
 
                   <RhfDateRangePickerField
                     control={control}
@@ -258,7 +228,7 @@ export function TaxhoaConfigForm({
             ) : (
               <HugeiconsIcon icon={FloppyDiskIcon} data-icon="inline-start" />
             )}
-            <span>{saving ? "Saving..." : "Save TaxHoa Settings"}</span>
+            <span>{saving ? "Saving..." : "Save Settings"}</span>
           </Button>
         </CardFooter>
       </form>

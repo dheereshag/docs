@@ -9,15 +9,14 @@ A Next.js `16.5.0` App Router document management and native `jsPDF` generation 
   - **Foreign Keys (`candidate_id`)**: `taxhoa_settings`, `invoice_settings`, and `banks` all reference `candidates.id` (`ON DELETE RESTRICT`), eliminating duplicated person/address/compensation records across modules.
   - **TaxHoa (`db/taxhoa/`)**: `taxhoa_settings` stores `candidate_id`, `offer_date`, `joining_date`, `relieving_date`, and `issue_date`. `offerDeadline` is automatically derived as `offerDate + 3 days`, and chronological ordering (`offerDate <= joiningDate <= relievingDate <= issueDate`) is enforced via Zod 4 `.check()` and calendar constraints. Fixed company, signatory, letterhead, working hours, benefits, and employment terms live in `lib/taxhoa/constants.ts` (`TAXHOA_FIXED`).
   - **Invoices (`db/invoice/`)**: `invoice_settings` stores `candidate_id`, `slip_count`, and the anchor due date (`last_month_year`, `last_month_month`, `last_month_day`); `invoices` stores monthly invoice slips. Fixed buyer details (`Amoeba Global FZ LLC`), invoice prefix (`ONTOP`), step range (`35,000–48,000`), company footer, and PDF metadata live in `lib/invoice/constants.ts` (`INVOICE_FIXED`). When regenerating slips, the base invoice number is automatically computed from the latest DB invoice plus a random step in `[minStep, maxStep]`. Historical USD→INR FX rates are fetched via a chained, keyless API pipeline (`api.frankfurter.dev` ECB primary → `@fawazahmed0/currency-api` jsDelivr CDN → Cloudflare Pages mirror).
-  - **Banks (`db/bank/`)**: `banks` and `bank_transactions` store per-bank account metadata and transaction ledgers.
+  - **Banks (`db/bank/`)**: `banks` and `bank_transactions` store per-bank account metadata and transaction ledgers; fixed fields (`displayName`, `footerLabel`, `accountType`) are preserved on save without being exposed in the settings form.
 - **Native PDF Builders (`lib/taxhoa/`, `lib/pdf/`)**:
   - `lib/taxhoa/letter-content.ts` provides the declarative letter model consumed by `lib/pdf/taxhoa.ts` with embedded **Inter** TrueType fonts (`public/taxhoa/fonts/`).
   - Pure-JS password encryption for bank statements and SVG-to-PNG rasterization via `@resvg/resvg-js` in Node / Canvas in browser.
 - **Modular UI Components & Forms (`components/`)**:
-  - `components.json` (`base-nova`, Base UI + Hugeicons) with semantic CSS variables in `app/globals.css` and `.taxhoa-studio` teal `--primary` tokens.
-  - `react-hook-form` + `@hookform/resolvers/zod` (Zod 4 `.overwrite()`, `z.int()`, `z.iso.date()`, `.check()`, unified `{ error }`) across all forms with `FormDirtyBadge`, required `*` indicators, button icons, whitespace normalization, single `DatePickerField` controls, and `DateRangePickerField` (`Calendar` `mode="range"`) for TaxHoa tenure dates.
-  - Centered `PageSpinner` loading states instead of skeletons across Suspense boundaries and `app/loading.tsx`.
-  - Mobile-responsive navigation, forms, and transaction tables with direct PDF export actions (no HTML PDF previews).
+  - `components.json` (`base-nova`, Base UI + Hugeicons) styled with a soft light-only Slate & Muted Teal/Sage theme in `app/globals.css` guided by `.agents/skills/ui-taste`.
+  - `react-hook-form` (`mode: "onSubmit"`, `reValidateMode: "onSubmit"`) + `@hookform/resolvers/zod` (Zod 4 `.overwrite()`, `z.int()`, `z.iso.date()`, `.check()`, unified `{ error }`) across all forms with `FormDirtyBadge`, required `*` indicators, button icons, whitespace normalization, single `DatePickerField` controls, and `DateRangePickerField` (`Calendar` `mode="range"`) for TaxHoa tenure dates.
+  - Consistent PDF export actions (`PdfExportHeaderButton` + `PdfExportRow`) across TaxHoa, Invoices, and Banks, and centered `PageSpinner` loading states instead of skeletons.
 
 ## Prerequisites
 

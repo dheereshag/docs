@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   Cancel01Icon,
-  Download01Icon,
   FloppyDiskIcon,
   PencilEdit02Icon,
   RefreshIcon,
@@ -33,6 +32,7 @@ import { DatePickerField } from "@/components/ui/date-picker";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { Field, FieldError, FieldGroup } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { PdfExportHeaderButton, PdfExportRow } from "@/components/ui/pdf-export";
 import { RhfNumberField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -95,26 +95,29 @@ export function InvoicesWorkspace({
   const [activeAction, setActiveAction] = useState<"seller" | "generator" | "fx" | "sync" | null>(
     null,
   );
-  const [downloading, setDownloading] = useState(false);
+  const [downloadingTarget, setDownloadingTarget] = useState<number | "all" | null>(null);
   const [editingSlipId, setEditingSlipId] = useState<number | null>(null);
   const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, clearMessages, run } = useAsyncAction();
 
   const sellerForm = useForm<SellerFormValues>({
     resolver: zodResolver(invoiceSellerSchema),
     defaultValues: { id: settings.id, candidateId: settings.candidateId },
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const generatorForm = useForm<GeneratorFormValues>({
     resolver: zodResolver(invoiceSettingsSchema),
     defaultValues: toGeneratorDefaults(settings),
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const fxForm = useForm<InlineFxValues>({
     resolver: zodResolver(invoiceSlipFxSchema),
     defaultValues: { exchangeRate: invoices[0]?.exchangeRate ?? 82.15 },
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const watchedCandidateId = useWatch({ control: sellerForm.control, name: "candidateId" });
@@ -141,18 +144,9 @@ export function InvoicesWorkspace({
   function handleAnchorDateChange(formattedDate: string): void {
     const parsed = parseTaxhoaDate(formattedDate);
     if (!parsed) return;
-    generatorForm.setValue("lastMonthYear", parsed.getFullYear(), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    generatorForm.setValue("lastMonthMonth", parsed.getMonth() + 1, {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
-    generatorForm.setValue("lastMonthDay", parsed.getDate(), {
-      shouldDirty: true,
-      shouldValidate: true,
-    });
+    generatorForm.setValue("lastMonthYear", parsed.getFullYear(), { shouldDirty: true });
+    generatorForm.setValue("lastMonthMonth", parsed.getMonth() + 1, { shouldDirty: true });
+    generatorForm.setValue("lastMonthDay", parsed.getDate(), { shouldDirty: true });
   }
 
   function handleCandidateUpserted(saved: CandidateDTO): void {
@@ -175,8 +169,8 @@ export function InvoicesWorkspace({
           false,
         ),
       {
-        fallbackError: "Failed to save linked seller.",
-        successMessage: "Linked seller saved to data/studio.db.",
+        fallbackError: "Failed to save contractor.",
+        successMessage: "Contractor updated.",
       },
     );
     setActiveAction(null);
@@ -195,7 +189,7 @@ export function InvoicesWorkspace({
     };
     const res = await run(() => updateInvoiceSettingsAction(payload, true), {
       fallbackError: "Failed to regenerate invoice slips.",
-      successMessage: "Invoice settings saved & slips regenerated from latest DB invoice number.",
+      successMessage: "Invoice slips regenerated.",
     });
     setActiveAction(null);
     if (res?.ok) {
@@ -208,8 +202,7 @@ export function InvoicesWorkspace({
     setActiveAction("sync");
     await run(() => syncInvoiceFxRatesAction(), {
       fallbackError: "Failed to sync FX rates.",
-      successMessage: (result) =>
-        `Synced historical FX rates for ${result.updatedCount ?? 0} slips.`,
+      successMessage: (result) => `Synced exchange rates for ${result.updatedCount ?? 0} slips.`,
     });
     setActiveAction(null);
   }
@@ -242,9 +235,12 @@ export function InvoicesWorkspace({
     }
   }
 
-  async function downloadSlips(targets: InvoiceSlipDTO[]): Promise<void> {
+  async function downloadSlips(
+    targets: InvoiceSlipDTO[],
+    targetKey: number | "all",
+  ): Promise<void> {
     if (targets.length === 0) return;
-    setDownloading(true);
+    setDownloadingTarget(targetKey);
     setErrorMsg(null);
     try {
       const { buildInvoicePdf } = await import("@/lib/pdf/invoice");
@@ -263,24 +259,28 @@ export function InvoicesWorkspace({
         const doc = buildInvoicePdf({ settings: hydratedSettings, slip: hydratedSlip });
         doc.save(`Invoice - ${hydratedSlip.buyer} - ${hydratedSlip.dueDateIso}.pdf`);
       }
+      setStatusMsg(
+        targets.length === 1
+          ? `Exported ${targets[0]?.monthLabel ?? "invoice"} PDF.`
+          : `Exported ${targets.length} invoice PDFs.`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate invoice PDF.");
     } finally {
-      setDownloading(false);
+      setDownloadingTarget(null);
     }
   }
 
   const liveAmountInr = formatInrAmount(selectedCandidate.monthlyCompensationInr);
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex flex-col gap-1">
           <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Contractor Invoices</h1>
           <p className="text-sm text-muted-foreground">
-            Monthly contractor invoice slips linked to{" "}
-            <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong> in{" "}
-            <code className="font-mono">data/studio.db</code>.
+            Monthly contractor invoices for{" "}
+            <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong>.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -297,41 +297,32 @@ export function InvoicesWorkspace({
             )}
             <span>{activeAction === "sync" ? "Syncing FX..." : "Sync FX Rates"}</span>
           </Button>
-          <Button
-            type="button"
-            onClick={() => downloadSlips(invoices)}
-            disabled={downloading || invoices.length === 0}
-          >
-            {downloading ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-            )}
-            <span>Download All ({invoices.length})</span>
-          </Button>
+          <PdfExportHeaderButton
+            count={invoices.length}
+            loading={downloadingTarget === "all"}
+            disabled={downloadingTarget !== null || invoices.length === 0}
+            onClick={() => downloadSlips(invoices, "all")}
+          />
         </div>
       </div>
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-5">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <div className="flex flex-col gap-5 lg:col-span-5">
           <Card>
             <CardHeader className="border-b">
-              <CardTitle>Seller (Candidate FK) &amp; Fixed Buyer</CardTitle>
-              <CardDescription>
-                Seller is linked via <code className="font-mono">candidate_id</code>; buyer details
-                are fixed in <code className="font-mono">INVOICE_FIXED</code>.
-              </CardDescription>
+              <CardTitle>Contractor</CardTitle>
+              <CardDescription>Select the contractor billed on these invoices.</CardDescription>
               <CardAction>
                 <FormDirtyBadge isDirty={sellerForm.formState.isDirty} />
               </CardAction>
             </CardHeader>
-            <CardContent className="flex flex-col gap-4">
+            <CardContent>
               <form
                 onSubmit={sellerForm.handleSubmit(onSaveSeller)}
                 noValidate
-                className="flex flex-col gap-3"
+                className="flex flex-col gap-4"
               >
                 <Controller
                   control={sellerForm.control}
@@ -342,24 +333,12 @@ export function InvoicesWorkspace({
                       selectedCandidateId={field.value}
                       onSelectCandidate={field.onChange}
                       onCandidateUpserted={handleCandidateUpserted}
-                      label="Seller / Contractor (Candidate FK)"
+                      label="Contractor"
                       required
                       error={fieldState.error?.message}
                     />
                   )}
                 />
-
-                <div className="flex flex-col gap-1 rounded-xl border bg-muted/40 p-3 text-xs">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-foreground">Fixed Buyer</span>
-                    <Badge variant="outline">Read-only</Badge>
-                  </div>
-                  <div className="font-medium text-foreground">{settings.buyerCompany}</div>
-                  <div className="text-muted-foreground">{settings.buyerAddress}</div>
-                  <div className="text-muted-foreground">
-                    Tax ID: <code className="font-mono text-foreground">{settings.buyerTaxId}</code>
-                  </div>
-                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button
@@ -381,7 +360,7 @@ export function InvoicesWorkspace({
                     ) : (
                       <HugeiconsIcon icon={FloppyDiskIcon} data-icon="inline-start" />
                     )}
-                    <span>{activeAction === "seller" ? "Saving..." : "Save Linked Seller"}</span>
+                    <span>{activeAction === "seller" ? "Saving..." : "Save Contractor"}</span>
                   </Button>
                 </div>
               </form>
@@ -390,9 +369,9 @@ export function InvoicesWorkspace({
 
           <Card>
             <CardHeader className="border-b">
-              <CardTitle>Generator Settings</CardTitle>
+              <CardTitle>Schedule</CardTitle>
               <CardDescription>
-                Pick slip count and anchor due date. Fields marked{" "}
+                Choose slip count and the latest due date. Fields marked{" "}
                 <span className="text-destructive">*</span> are required.
               </CardDescription>
               <CardAction>
@@ -425,17 +404,6 @@ export function InvoicesWorkspace({
                   />
                 </FieldGroup>
 
-                <div className="flex flex-wrap items-center gap-2 rounded-lg border bg-muted/40 p-2.5 text-xs text-muted-foreground">
-                  <Badge variant="outline" className="font-mono">
-                    Prefix: {settings.prefix}
-                  </Badge>
-                  <Badge variant="outline" className="font-mono">
-                    Step: {settings.minStep.toLocaleString("en-IN")}–
-                    {settings.maxStep.toLocaleString("en-IN")}
-                  </Badge>
-                  <span>Base # auto-derived from last DB invoice</span>
-                </div>
-
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <Button
                     type="button"
@@ -458,7 +426,7 @@ export function InvoicesWorkspace({
                       <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
                     )}
                     <span>
-                      {activeAction === "generator" ? "Regenerating..." : "Save & Regenerate Slips"}
+                      {activeAction === "generator" ? "Regenerating..." : "Regenerate Slips"}
                     </span>
                   </Button>
                 </div>
@@ -469,10 +437,8 @@ export function InvoicesWorkspace({
 
         <Card className="lg:col-span-7">
           <CardHeader className="border-b">
-            <CardTitle>Stored Monthly Slips</CardTitle>
-            <CardDescription>
-              Edit individual FX rates or download PDFs directly for any month
-            </CardDescription>
+            <CardTitle>PDF Exports</CardTitle>
+            <CardDescription>Adjust exchange rates or export monthly invoice PDFs.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
             {invoices.length === 0 ? (
@@ -482,33 +448,33 @@ export function InvoicesWorkspace({
             ) : (
               invoices.map((slip) => {
                 const isEditingThis = editingSlipId === slip.id;
+                const amountUsd = formatUsdFromInr(
+                  selectedCandidate.monthlyCompensationInr,
+                  slip.exchangeRate,
+                );
+
                 return (
-                  <div
+                  <PdfExportRow
                     key={slip.id}
-                    className="flex flex-col gap-2.5 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 text-sm font-semibold">
+                    title={
+                      <>
                         <span>{slip.monthLabel}</span>
                         <Badge variant="secondary" className="font-mono">
                           {slip.invoiceNo}
                         </Badge>
-                        <Badge variant="outline" className="font-mono text-xs">
-                          Due {slip.dueDate}
-                        </Badge>
-                      </div>
-                      <div className="mt-0.5 text-xs text-muted-foreground">
-                        {liveAmountInr} &rarr;{" "}
-                        {formatUsdFromInr(
-                          selectedCandidate.monthlyCompensationInr,
-                          slip.exchangeRate,
-                        )}{" "}
-                        ({slip.rateText})
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-2">
-                      {isEditingThis ? (
+                      </>
+                    }
+                    subtitle={
+                      <span className="tabular-nums">
+                        Due {slip.dueDate} &bull; {liveAmountInr} &rarr; {amountUsd} (
+                        {slip.rateText})
+                      </span>
+                    }
+                    loading={downloadingTarget === slip.id}
+                    disabled={downloadingTarget !== null || isEditingThis}
+                    onExport={() => downloadSlips([slip], slip.id)}
+                    extraActions={
+                      isEditingThis ? (
                         <form
                           onSubmit={fxForm.handleSubmit((values) => onSaveInlineFx(slip, values))}
                           noValidate
@@ -573,33 +539,21 @@ export function InvoicesWorkspace({
                           </Button>
                         </form>
                       ) : (
-                        <>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => {
-                              fxForm.reset({ exchangeRate: slip.exchangeRate });
-                              setEditingSlipId(slip.id);
-                            }}
-                          >
-                            <HugeiconsIcon icon={PencilEdit02Icon} data-icon="inline-start" />
-                            <span>Edit FX</span>
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => downloadSlips([slip])}
-                            disabled={downloading}
-                          >
-                            <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-                            <span>PDF</span>
-                          </Button>
-                        </>
-                      )}
-                    </div>
-                  </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => {
+                            fxForm.reset({ exchangeRate: slip.exchangeRate });
+                            setEditingSlipId(slip.id);
+                          }}
+                        >
+                          <HugeiconsIcon icon={PencilEdit02Icon} data-icon="inline-start" />
+                          <span>Edit FX</span>
+                        </Button>
+                      )
+                    }
+                  />
                 );
               })
             )}

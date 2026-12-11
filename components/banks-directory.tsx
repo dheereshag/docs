@@ -66,7 +66,8 @@ export function BanksDirectory({
       ifsc: "",
       branch: "Indiranagar Branch",
     },
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const {
@@ -119,16 +120,12 @@ export function BanksDirectory({
   }
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-            Bank Statement Suites
-          </h1>
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Bank Statements</h1>
           <p className="text-sm text-muted-foreground">
-            Flat per-bank asset folders under{" "}
-            <code className="font-mono">public/banks/&lt;slug&gt;/</code> backed by{" "}
-            <code className="font-mono">data/studio.db</code>.
+            Manage bank accounts, transactions, and statement exports.
           </p>
         </div>
         <Button type="button" onClick={() => setShowNew((prev) => !prev)} className="w-fit">
@@ -144,8 +141,7 @@ export function BanksDirectory({
           <CardHeader className="border-b">
             <CardTitle>New Bank Profile</CardTitle>
             <CardDescription>
-              Create a bank profile linked via <code className="font-mono">candidate_id</code> in{" "}
-              <code className="font-mono">data/studio.db</code>. Fields marked{" "}
+              Add a bank account and assign its account holder. Fields marked{" "}
               <span className="text-destructive">*</span> are required.
             </CardDescription>
             <CardAction>
@@ -165,7 +161,7 @@ export function BanksDirectory({
                     onCandidateUpserted={(saved) =>
                       setLocalCandidateEdits((prev) => new Map(prev).set(saved.id, saved))
                     }
-                    label="Account Holder (Candidate FK)"
+                    label="Account Holder"
                     required
                     error={fieldState.error?.message}
                   />
@@ -177,7 +173,7 @@ export function BanksDirectory({
                   control={control}
                   name="slug"
                   id="new-slug"
-                  label="Slug (e.g. hdfc)"
+                  label="Identifier (e.g. hdfc)"
                   placeholder="hdfc"
                   required
                 />
@@ -185,7 +181,7 @@ export function BanksDirectory({
                   control={control}
                   name="displayName"
                   id="new-name"
-                  label="Display Name"
+                  label="Bank Name"
                   placeholder="HDFC Bank"
                   required
                 />
@@ -244,14 +240,13 @@ export function BanksDirectory({
         {banks.map((bank) => {
           const ledger = computeBankLedger(bank.openingBalance, bank.transactions);
           return (
-            <Link key={bank.id} href={`/banks/${bank.slug}`} className="block">
-              <Card className="h-full transition-colors hover:ring-foreground/25">
+            <Link key={bank.id} href={`/banks/${bank.slug}`} className="group block">
+              <Card className="h-full transition-colors group-hover:border-primary/40 group-hover:bg-accent/30">
                 <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                   <div className="min-w-0">
                     <CardTitle>{bank.displayName}</CardTitle>
                     <CardDescription className="break-words">
-                      {bank.candidate.fullName} &middot;{" "}
-                      <code className="font-mono">{bank.slug}</code> &middot; A/C{" "}
+                      {bank.candidate.fullName} &middot; A/C{" "}
                       <span className="font-mono">{bank.accountNumber}</span>
                     </CardDescription>
                   </div>
@@ -274,7 +269,7 @@ export function BanksDirectory({
                   </div>
                   <div className="sm:text-right">
                     <div className="text-xs text-muted-foreground">Ending Balance</div>
-                    <div className="font-mono font-semibold">
+                    <div className="font-mono font-semibold tabular-nums">
                       {formatInrCurrency(ledger.endingBalance, bank.currency)}
                     </div>
                   </div>

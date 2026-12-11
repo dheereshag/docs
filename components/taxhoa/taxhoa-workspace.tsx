@@ -3,18 +3,14 @@
 import { useCallback, useMemo, useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
-import { Download01Icon, Download04Icon, File02Icon } from "@hugeicons/core-free-icons";
-import { HugeiconsIcon } from "@hugeicons/react";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import {
   TAXHOA_FIELD_TO_SECTION,
   TaxhoaConfigForm,
   type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-config-form";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Spinner } from "@/components/ui/spinner";
+import { PdfExportHeaderButton, PdfExportRow } from "@/components/ui/pdf-export";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { toSafeFileSegment } from "@/lib/candidates/format";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
@@ -39,6 +35,16 @@ function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
     relievingDate: taxhoa.relievingDate,
     issueDate: taxhoa.issueDate,
   };
+}
+
+function getLetterSubtitle(letter: TaxhoaLetterDTO, taxhoa: TaxhoaSettingsDTO): string {
+  if (letter.slug === "offer") {
+    return `Offer dated ${taxhoa.offerDate}`;
+  }
+  if (letter.slug === "experience") {
+    return `Issued ${taxhoa.issueDate}`;
+  }
+  return `Relieved ${taxhoa.relievingDate}`;
 }
 
 export function TaxhoaWorkspace({
@@ -80,7 +86,8 @@ export function TaxhoaWorkspace({
   } = useForm<TaxhoaSettingsFormValues>({
     resolver: zodResolver(taxhoaSettingsSchema),
     defaultValues: toDefaultValues(taxhoa),
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const watched = useWatch({ control });
@@ -129,7 +136,7 @@ export function TaxhoaWorkspace({
     clearMessages();
     const res = await run(() => updateTaxhoaSettingsAction(values), {
       fallbackError: "Failed to save TaxHoa settings.",
-      successMessage: "TaxHoa settings saved to data/studio.db.",
+      successMessage: "TaxHoa settings saved.",
     });
     if (res?.ok) {
       reset(values);
@@ -145,7 +152,7 @@ export function TaxhoaWorkspace({
     if (sectionsToOpen.size > 0) {
       setOpenSections((prev) => [...new Set([...prev, ...sectionsToOpen])]);
     }
-    setErrorMsg("Please review the highlighted TaxHoa fields.");
+    setErrorMsg("Please review the highlighted fields.");
   }
 
   async function exportPdfs(targets: TaxhoaLetterDTO[], targetKey: string): Promise<void> {
@@ -169,7 +176,7 @@ export function TaxhoaWorkspace({
       setStatusMsg(
         targets.length === 1
           ? `Exported ${targets[0]?.subject ?? "letter"} PDF.`
-          : `Exported all ${targets.length} TaxHoa PDFs.`,
+          : `Exported ${targets.length} TaxHoa PDFs.`,
       );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
@@ -178,53 +185,30 @@ export function TaxhoaWorkspace({
     }
   }
 
-  const safeName = toSafeFileSegment(selectedCandidate.fullName);
-
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary" className="gap-1.5">
-              <HugeiconsIcon icon={File02Icon} />
-              <span>TaxHoa Studio</span>
-            </Badge>
-          </div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             TaxHoa HR Letters
           </h1>
           <p className="text-sm text-muted-foreground">
-            Offer, Experience, and Relieving letters linked to{" "}
-            <strong className="font-semibold text-foreground">{selectedCandidate.fullName}</strong>{" "}
-            in{" "}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">
-              data/studio.db
-            </code>
-            .
+            Offer, Experience, and Relieving letters for{" "}
+            <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong>.
           </p>
         </div>
 
-        <Button
-          type="button"
-          onClick={() => exportPdfs(taxhoa.letters, "all")}
+        <PdfExportHeaderButton
+          count={taxhoa.letters.length}
+          loading={downloadingTarget === "all"}
           disabled={downloadingTarget !== null || taxhoa.letters.length === 0}
-        >
-          {downloadingTarget === "all" ? (
-            <Spinner data-icon="inline-start" />
-          ) : (
-            <HugeiconsIcon icon={Download04Icon} data-icon="inline-start" />
-          )}
-          <span>
-            {downloadingTarget === "all"
-              ? "Exporting All..."
-              : `Export All (${taxhoa.letters.length})`}
-          </span>
-        </Button>
+          onClick={() => exportPdfs(taxhoa.letters, "all")}
+        />
       </div>
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-12">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
         <div className="lg:col-span-7">
           <TaxhoaConfigForm
             control={control}
@@ -249,45 +233,22 @@ export function TaxhoaWorkspace({
 
         <Card className="lg:col-span-5">
           <CardHeader className="border-b">
-            <CardTitle className="text-lg font-semibold tracking-tight">
-              PDF Letter Exports
-            </CardTitle>
+            <CardTitle className="text-lg font-semibold tracking-tight">PDF Exports</CardTitle>
             <CardDescription>
-              Download individual A4 PDF letters generated directly from the active TaxHoa settings
+              Export individual HR letters for {selectedCandidate.fullName}.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-2.5">
-            {taxhoa.letters.map((letter) => {
-              const fileName = `${letter.pdfFilePrefix}${safeName}.pdf`;
-              const isBusy = downloadingTarget === letter.slug;
-              return (
-                <div
-                  key={letter.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-muted/40 p-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-foreground">{letter.subject}</div>
-                    <code className="block truncate font-mono text-xs text-muted-foreground">
-                      {fileName}
-                    </code>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => exportPdfs([letter], letter.slug)}
-                    disabled={downloadingTarget !== null}
-                  >
-                    {isBusy ? (
-                      <Spinner data-icon="inline-start" />
-                    ) : (
-                      <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-                    )}
-                    <span>{isBusy ? "Building..." : "Download PDF"}</span>
-                  </Button>
-                </div>
-              );
-            })}
+            {taxhoa.letters.map((letter) => (
+              <PdfExportRow
+                key={letter.id}
+                title={letter.subject}
+                subtitle={getLetterSubtitle(letter, liveTaxhoa)}
+                loading={downloadingTarget === letter.slug}
+                disabled={downloadingTarget !== null}
+                onExport={() => exportPdfs([letter], letter.slug)}
+              />
+            ))}
           </CardContent>
         </Card>
       </div>

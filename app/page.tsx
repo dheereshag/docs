@@ -1,18 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { BankIcon, File01Icon, Invoice01Icon } from "@hugeicons/core-free-icons";
+import { ArrowRight01Icon, BankIcon, File01Icon, Invoice01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateManager } from "@/components/candidates/candidate-manager";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PageSpinner } from "@/components/ui/page-loader";
 import { getCachedCandidatesWithUsage } from "@/db/cached";
 
@@ -20,26 +12,20 @@ const MODULES = [
   {
     href: "/taxhoa",
     title: "TaxHoa HR Letters",
-    description: "Offer, Experience, and Relieving letters",
-    tableName: "taxhoa_settings",
+    description: "Offer, Experience, and Relieving letters with date range scheduling.",
     icon: File01Icon,
-    highlights: ["Linked via candidate_id FK", "Offer, Experience & Relieving PDFs"],
   },
   {
     href: "/invoices",
     title: "Contractor Invoices",
-    description: "Monthly contractor invoice slips with historical FX sync",
-    tableName: "invoice_settings",
+    description: "Monthly contractor invoice slips with live USD/INR exchange rate sync.",
     icon: Invoice01Icon,
-    highlights: ["Linked via candidate_id FK", "Batch & single jsPDF exports"],
   },
   {
     href: "/banks",
     title: "Bank Statements",
-    description: "Multi-bank statement ledgers with optional PDF password encryption",
-    tableName: "banks",
+    description: "Account statement ledgers with optional PDF password protection.",
     icon: BankIcon,
-    highlights: ["Linked via candidate_id FK", "Encrypted jsPDF statements"],
   },
 ] as const;
 
@@ -51,45 +37,37 @@ async function CandidatesSection(): Promise<React.JSX.Element> {
 
 export default function HomePage(): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
-      <div className="rounded-xl border bg-card p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h1 className="text-2xl font-semibold tracking-tight">Document Studio</h1>
-          <Badge variant="secondary" className="font-mono">
-            data/studio.db
-          </Badge>
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Modular document generators backed by a unified SQLite database, shared{" "}
-          <code className="font-mono">candidates</code> foreign keys, Drizzle ORM, and native{" "}
-          <code className="font-mono">jsPDF</code> builders.
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Document Studio
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          Manage candidate profiles and export TaxHoa letters, monthly invoices, and bank
+          statements.
         </p>
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         {MODULES.map((mod) => (
-          <Link
-            key={mod.href}
-            href={mod.href}
-            className="block transition-transform hover:-translate-y-0.5"
-          >
-            <Card className="flex h-full flex-col justify-between">
-              <CardHeader>
-                <span className="inline-flex size-9 items-center justify-center rounded-lg bg-muted text-foreground">
-                  <HugeiconsIcon icon={mod.icon} className="size-4" />
-                </span>
-                <CardAction>
-                  <Badge variant="outline" className="font-mono">
-                    {mod.tableName}
-                  </Badge>
-                </CardAction>
-                <CardTitle>{mod.title}</CardTitle>
-                <CardDescription>{mod.description}</CardDescription>
+          <Link key={mod.href} href={mod.href} className="group block">
+            <Card className="flex h-full flex-col justify-between transition-colors group-hover:border-primary/40 group-hover:bg-accent/30">
+              <CardHeader className="pb-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex size-9 items-center justify-center rounded-lg bg-secondary text-primary">
+                    <HugeiconsIcon icon={mod.icon} className="size-4" />
+                  </span>
+                  <HugeiconsIcon
+                    icon={ArrowRight01Icon}
+                    className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary"
+                  />
+                </div>
+                <CardTitle className="pt-2 text-base">{mod.title}</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col gap-1.5 text-xs text-muted-foreground">
-                {mod.highlights.map((item) => (
-                  <div key={item}>&bull; {item}</div>
-                ))}
+              <CardContent>
+                <CardDescription className="text-xs leading-relaxed">
+                  {mod.description}
+                </CardDescription>
               </CardContent>
             </Card>
           </Link>

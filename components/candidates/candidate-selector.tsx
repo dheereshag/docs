@@ -25,7 +25,7 @@ export function CandidateSelector({
   selectedCandidateId,
   onSelectCandidate,
   onCandidateUpserted,
-  label = "Linked Candidate (FK)",
+  label = "Candidate",
   required,
   error,
 }: {
@@ -46,7 +46,7 @@ export function CandidateSelector({
     () =>
       candidates.map((c) => ({
         value: String(c.id),
-        label: `#${c.id} — ${c.fullName} (${c.role})`,
+        label: `${c.fullName} — ${c.role}`,
       })),
     [candidates],
   );
@@ -54,10 +54,10 @@ export function CandidateSelector({
   const hasError = Boolean(error);
 
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-card p-3">
+    <div className="flex flex-col gap-3 rounded-xl border bg-muted/25 p-3.5">
       <Field data-invalid={hasError || undefined}>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <FieldLabel htmlFor="candidate-fk-select" required={required}>
+          <FieldLabel htmlFor="candidate-select" required={required}>
             <HugeiconsIcon icon={User02Icon} className="size-3.5 text-primary" />
             <span>{label}</span>
           </FieldLabel>
@@ -92,7 +92,7 @@ export function CandidateSelector({
           }}
         >
           <SelectTrigger
-            id="candidate-fk-select"
+            id="candidate-select"
             className="w-full"
             aria-invalid={hasError || undefined}
           >
@@ -113,10 +113,10 @@ export function CandidateSelector({
       </Field>
 
       {selected ? (
-        <div className="flex flex-col gap-1.5 rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-1.5 rounded-lg bg-card p-2.5 text-xs text-muted-foreground ring-1 ring-border/70">
           <div className="flex flex-wrap items-center justify-between gap-1.5">
             <span className="font-semibold text-foreground">{selected.fullName}</span>
-            <Badge variant="secondary" className="font-mono">
+            <Badge variant="secondary" className="font-mono tabular-nums">
               {formatSalaryInr(selected.monthlyCompensationInr)}
             </Badge>
           </div>
@@ -128,7 +128,7 @@ export function CandidateSelector({
               Role: <strong className="text-foreground">{selected.role}</strong>
             </span>
             <span>
-              PAN / Tax ID: <code className="font-mono text-foreground">{selected.taxId}</code>
+              PAN / Tax ID: <span className="font-mono text-foreground">{selected.taxId}</span>
             </span>
           </div>
         </div>

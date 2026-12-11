@@ -8,7 +8,6 @@ import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   ArrowLeft01Icon,
   Delete02Icon,
-  Download01Icon,
   FloppyDiskIcon,
   PlusSignIcon,
   RotateLeft01Icon,
@@ -21,7 +20,6 @@ import {
   upsertBankTransactionAction,
 } from "@/app/actions/bank";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -33,6 +31,7 @@ import {
 } from "@/components/ui/card";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { FieldGroup } from "@/components/ui/field";
+import { PdfExportHeaderButton } from "@/components/ui/pdf-export";
 import { RhfNumberField, RhfTextField, RhfTextareaField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -116,18 +115,19 @@ export function BankWorkspace({
   const bankForm = useForm<BankFormValues>({
     resolver: zodResolver(bankSchema),
     defaultValues: toBankDefaults(bank),
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const txnForm = useForm<BankTxnFormValues>({
     resolver: zodResolver(bankTransactionSchema),
     defaultValues: toNewTxnDefaults(bank.id, bank.transactions.length + 1),
-    mode: "onTouched",
+    mode: "onSubmit",
+    reValidateMode: "onSubmit",
   });
 
   const watchedBank = useWatch({ control: bankForm.control });
   const currentCandidateId = watchedBank.candidateId ?? bank.candidateId;
-  const currentDisplayName = watchedBank.displayName || bank.displayName;
   const currentCurrency = watchedBank.currency || bank.currency;
 
   const selectedCandidate = useMemo(
@@ -155,11 +155,14 @@ export function BankWorkspace({
     setActiveAction("bank");
     const payload: BankFormValues = {
       ...values,
+      displayName: bank.displayName,
+      footerLabel: bank.footerLabel,
+      accountType: bank.accountType,
       expectedTxnCount: bank.transactions.length,
     };
     const res = await run(() => upsertBankAction(payload), {
       fallbackError: "Failed to save bank settings.",
-      successMessage: "Bank settings saved to data/studio.db.",
+      successMessage: "Account details saved.",
     });
     setActiveAction(null);
     if (res?.ok) {
@@ -194,7 +197,7 @@ export function BankWorkspace({
     };
     const res = await run(() => upsertBankTransactionAction(payload, bank.slug), {
       fallbackError: "Failed to add transaction.",
-      successMessage: "Transaction added to data/studio.db.",
+      successMessage: "Transaction added.",
     });
     setActiveAction(null);
     if (res?.ok) {
@@ -222,6 +225,9 @@ export function BankWorkspace({
         bank: {
           ...bank,
           ...values,
+          displayName: bank.displayName,
+          footerLabel: bank.footerLabel,
+          accountType: bank.accountType,
           candidate: selectedCandidate,
           openingBalance: previewOpeningBalance,
           page1ItemCount:
@@ -233,6 +239,7 @@ export function BankWorkspace({
       });
       const { filename } = formatStatementTimestamp();
       doc.save(filename);
+      setStatusMsg(`Exported ${bank.displayName} statement PDF.`);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
     } finally {
@@ -241,7 +248,7 @@ export function BankWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-4 sm:gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -249,18 +256,13 @@ export function BankWorkspace({
               <HugeiconsIcon icon={ArrowLeft01Icon} data-icon="inline-start" />
               <span>Banks</span>
             </Button>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">
-              {currentDisplayName}
-            </h1>
-            <Badge variant="secondary" className="font-mono">
-              {bank.slug}
-            </Badge>
+            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{bank.displayName}</h1>
           </div>
           <p className="text-sm text-muted-foreground">
             Holder:{" "}
             <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong>{" "}
             &middot; Ending Balance:{" "}
-            <span className="font-mono font-medium text-foreground">
+            <span className="font-mono font-medium text-foreground tabular-nums">
               {formatInrCurrency(ledger.endingBalance, currentCurrency)}
             </span>
           </p>
@@ -286,27 +288,19 @@ export function BankWorkspace({
                   : "Delete Bank"}
             </span>
           </Button>
-          <Button type="button" onClick={handleDownloadPdf} disabled={downloading}>
-            {downloading ? (
-              <Spinner data-icon="inline-start" />
-            ) : (
-              <HugeiconsIcon icon={Download01Icon} data-icon="inline-start" />
-            )}
-            <span>{downloading ? "Building jsPDF..." : "Download PDF"}</span>
-          </Button>
+          <PdfExportHeaderButton loading={downloading} onClick={handleDownloadPdf} />
         </div>
       </div>
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid gap-4 sm:gap-5 lg:grid-cols-12">
-        <div className="flex flex-col gap-4 sm:gap-5 lg:col-span-5">
+      <div className="grid items-start gap-5 lg:grid-cols-12">
+        <div className="flex flex-col gap-5 lg:col-span-5">
           <Card>
             <CardHeader className="border-b">
-              <CardTitle>Account Holder (Candidate FK) &amp; Bank Settings</CardTitle>
+              <CardTitle>Account Details</CardTitle>
               <CardDescription>
-                Persisted in <code className="font-mono">data/studio.db</code>. Fields marked{" "}
-                <span className="text-destructive">*</span> are required.
+                Fields marked <span className="text-destructive">*</span> are required.
               </CardDescription>
               <CardAction>
                 <FormDirtyBadge isDirty={bankForm.formState.isDirty} />
@@ -327,7 +321,7 @@ export function BankWorkspace({
                       selectedCandidateId={field.value}
                       onSelectCandidate={field.onChange}
                       onCandidateUpserted={handleCandidateUpserted}
-                      label="Account Holder (Candidate FK)"
+                      label="Account Holder"
                       required
                       error={fieldState.error?.message}
                     />
@@ -335,27 +329,6 @@ export function BankWorkspace({
                 />
 
                 <FieldGroup className="grid gap-3 sm:grid-cols-2">
-                  <RhfTextField
-                    control={bankForm.control}
-                    name="displayName"
-                    id="b-name"
-                    label="Display Name"
-                    required
-                  />
-                  <RhfTextField
-                    control={bankForm.control}
-                    name="footerLabel"
-                    id="b-footer"
-                    label="Footer Label"
-                    required
-                  />
-                  <RhfTextField
-                    control={bankForm.control}
-                    name="accountType"
-                    id="b-type"
-                    label="Account Type"
-                    required
-                  />
                   <RhfTextField
                     control={bankForm.control}
                     name="accountNumber"
@@ -400,7 +373,6 @@ export function BankWorkspace({
                     id="b-pwd"
                     label="PDF Password"
                     placeholder="Optional password"
-                    containerClassName="sm:col-span-2"
                   />
                 </FieldGroup>
 
@@ -424,7 +396,7 @@ export function BankWorkspace({
                     ) : (
                       <HugeiconsIcon icon={FloppyDiskIcon} data-icon="inline-start" />
                     )}
-                    <span>{activeAction === "bank" ? "Saving..." : "Save Bank Settings"}</span>
+                    <span>{activeAction === "bank" ? "Saving..." : "Save Settings"}</span>
                   </Button>
                 </div>
               </form>
@@ -434,7 +406,9 @@ export function BankWorkspace({
           <Card>
             <CardHeader className="border-b">
               <CardTitle>Add Transaction</CardTitle>
-              <CardDescription>Appends to SQLite ledger and recalculates balances</CardDescription>
+              <CardDescription>
+                Append a debit or credit entry to the statement ledger.
+              </CardDescription>
               <CardAction>
                 <FormDirtyBadge
                   isDirty={txnForm.formState.isDirty}
@@ -511,9 +485,8 @@ export function BankWorkspace({
         <Card className="lg:col-span-7">
           <CardHeader className="border-b">
             <CardTitle>Transactions Ledger</CardTitle>
-            <CardDescription className="break-words">
-              Holder: {selectedCandidate.fullName} &middot; Opening{" "}
-              {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits +
+            <CardDescription className="break-words tabular-nums">
+              Opening {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits +
               {formatInrCurrency(ledger.totalCredits, currentCurrency)} &middot; Debits -
               {formatInrCurrency(ledger.totalDebits, currentCurrency)}
             </CardDescription>
@@ -544,13 +517,13 @@ export function BankWorkspace({
                       <TableCell className="min-w-44 whitespace-pre-line text-muted-foreground">
                         {txn.details}
                       </TableCell>
-                      <TableCell className="text-right font-mono">
+                      <TableCell className="text-right font-mono tabular-nums">
                         {txn.debit > 0 ? formatInrCurrency(txn.debit, currentCurrency) : "-"}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-medium text-primary">
+                      <TableCell className="text-right font-mono font-medium text-primary tabular-nums">
                         {txn.credit > 0 ? formatInrCurrency(txn.credit, currentCurrency) : "-"}
                       </TableCell>
-                      <TableCell className="text-right font-mono font-medium">
+                      <TableCell className="text-right font-mono font-medium tabular-nums">
                         {formatInrCurrency(txn.balance, currentCurrency)}
                       </TableCell>
                       <TableCell className="text-right">
