@@ -34,16 +34,6 @@ export const STUDIO_SCHEMA_SQL = `
     pdf_producer TEXT NOT NULL
   );
 
-  CREATE TABLE bank_transactions (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
-    sort_order INTEGER NOT NULL,
-    txn_date TEXT NOT NULL,
-    details TEXT NOT NULL,
-    debit REAL NOT NULL DEFAULT 0,
-    credit REAL NOT NULL DEFAULT 0
-  );
-
   CREATE TABLE invoice_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
@@ -56,6 +46,7 @@ export const STUDIO_SCHEMA_SQL = `
   CREATE TABLE invoices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     settings_id INTEGER NOT NULL REFERENCES invoice_settings(id) ON DELETE CASCADE,
+    candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
     sort_order INTEGER NOT NULL,
     invoice_no TEXT NOT NULL,
     month_label TEXT NOT NULL,
@@ -65,7 +56,37 @@ export const STUDIO_SCHEMA_SQL = `
     payment_date TEXT NOT NULL,
     due_date_iso TEXT NOT NULL,
     exchange_rate REAL NOT NULL,
-    metadata_date_iso TEXT NOT NULL
+    amount_inr REAL NOT NULL,
+    amount_usd REAL NOT NULL,
+    metadata_date_iso TEXT NOT NULL,
+    CONSTRAINT invoices_exchange_rate_positive CHECK(exchange_rate > 0),
+    CONSTRAINT invoices_amount_inr_positive CHECK(amount_inr > 0),
+    CONSTRAINT invoices_amount_usd_positive CHECK(amount_usd > 0)
+  );
+
+  CREATE TABLE bank_transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+    invoice_id INTEGER REFERENCES invoices(id) ON DELETE SET NULL,
+    sort_order INTEGER NOT NULL,
+    txn_date TEXT NOT NULL,
+    details TEXT NOT NULL,
+    debit REAL NOT NULL DEFAULT 0,
+    credit REAL NOT NULL DEFAULT 0,
+    CONSTRAINT bank_transactions_amounts_non_negative CHECK(debit >= 0 AND credit >= 0)
+  );
+
+  CREATE TABLE bank_statement_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    bank_id INTEGER NOT NULL REFERENCES banks(id) ON DELETE CASCADE,
+    candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
+    file_name TEXT NOT NULL,
+    opening_balance REAL NOT NULL,
+    total_credits REAL NOT NULL,
+    total_debits REAL NOT NULL,
+    ending_balance REAL NOT NULL,
+    transaction_count INTEGER NOT NULL,
+    generated_at TEXT NOT NULL
   );
 
   CREATE TABLE taxhoa_settings (
@@ -87,10 +108,19 @@ export const STUDIO_SCHEMA_SQL = `
     metadata_date_iso TEXT NOT NULL
   );
 
+  CREATE UNIQUE INDEX candidates_tax_id_uidx ON candidates(tax_id);
+  CREATE INDEX candidates_name_idx ON candidates(last_name, first_name);
   CREATE INDEX banks_candidate_idx ON banks(candidate_id);
-  CREATE INDEX bank_transactions_bank_idx ON bank_transactions(bank_id);
+  CREATE INDEX bank_transactions_bank_order_idx ON bank_transactions(bank_id, sort_order, id);
+  CREATE UNIQUE INDEX bank_transactions_bank_invoice_uidx ON bank_transactions(bank_id, invoice_id);
+  CREATE INDEX bank_statement_history_bank_idx ON bank_statement_history(bank_id, generated_at, id);
+  CREATE INDEX bank_statement_history_candidate_idx ON bank_statement_history(candidate_id);
   CREATE INDEX invoice_settings_candidate_idx ON invoice_settings(candidate_id);
-  CREATE INDEX invoices_settings_idx ON invoices(settings_id);
+  CREATE INDEX invoices_settings_order_idx ON invoices(settings_id, sort_order, id);
+  CREATE INDEX invoices_candidate_idx ON invoices(candidate_id);
+  CREATE INDEX invoices_due_date_iso_idx ON invoices(due_date_iso);
+  CREATE UNIQUE INDEX invoices_candidate_due_uidx ON invoices(candidate_id, due_date_iso);
+  CREATE UNIQUE INDEX invoices_settings_invoice_no_uidx ON invoices(settings_id, invoice_no);
   CREATE INDEX taxhoa_settings_candidate_idx ON taxhoa_settings(candidate_id);
-  CREATE INDEX taxhoa_letters_settings_idx ON taxhoa_letters(settings_id);
+  CREATE INDEX taxhoa_letters_settings_id_idx ON taxhoa_letters(settings_id, id);
 `;

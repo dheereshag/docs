@@ -7,19 +7,25 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import {
   ArrowLeft01Icon,
+  Clock01Icon,
   Delete02Icon,
   FloppyDiskIcon,
   PlusSignIcon,
+  RefreshIcon,
   RotateLeft01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   deleteBankAction,
   deleteBankTransactionAction,
+  prepareBankStatementExportAction,
+  recordBankStatementHistoryAction,
+  syncBankSalaryAction,
   upsertBankAction,
   upsertBankTransactionAction,
 } from "@/app/actions/bank";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -109,7 +115,7 @@ export function BankWorkspace({
 
   const [confirmDeleteBank, setConfirmDeleteBank] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [activeAction, setActiveAction] = useState<"bank" | "delete" | "txn" | null>(null);
+  const [activeAction, setActiveAction] = useState<"bank" | "delete" | "txn" | "sync" | null>(null);
   const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, clearMessages, run } = useAsyncAction();
 
   const bankForm = useForm<BankFormValues>({
@@ -211,35 +217,76 @@ export function BankWorkspace({
     });
   }
 
+  async function handleSyncSalary(): Promise<void> {
+    clearMessages();
+    setActiveAction("sync");
+    await run(() => syncBankSalaryAction(bank.id, bank.slug), {
+      fallbackError: "Failed to sync salary transactions from generated invoices.",
+      successMessage: (res) =>
+        res.totalInvoices === 0
+          ? "No generated invoices found for this contractor yet."
+          : `Salary sync complete (${res.insertedCount} added, ${res.linkedCount} linked).`,
+    });
+    setActiveAction(null);
+  }
+
   async function handleDownloadPdf(): Promise<void> {
     setDownloading(true);
     setErrorMsg(null);
     try {
+      const prepared = await prepareBankStatementExportAction(bank.id, bank.slug);
+      if (!prepared.ok) {
+        setErrorMsg(prepared.error);
+        return;
+      }
+
       const [{ loadBrowserAssets }, { buildBankStatementPdf }] = await Promise.all([
         import("@/lib/pdf/browser-assets"),
         import("@/lib/pdf/bank-statement"),
       ]);
-      const assets = await loadBrowserAssets([bank.logoPath, bank.watermarkPath]);
+      const freshBank = prepared.bank;
+      const assets = await loadBrowserAssets([freshBank.logoPath, freshBank.watermarkPath]);
       const values = bankForm.getValues();
-      const doc = buildBankStatementPdf({
-        bank: {
-          ...bank,
-          ...values,
-          displayName: bank.displayName,
-          footerLabel: bank.footerLabel,
-          accountType: bank.accountType,
-          candidate: selectedCandidate,
-          openingBalance: previewOpeningBalance,
-          page1ItemCount:
-            Number.isInteger(values.page1ItemCount) && values.page1ItemCount >= 1
-              ? values.page1ItemCount
-              : bank.page1ItemCount,
-        },
-        assets,
-      });
-      const { filename } = formatStatementTimestamp();
+      const effectiveBank: BankDTO = {
+        ...freshBank,
+        ...values,
+        displayName: freshBank.displayName,
+        footerLabel: freshBank.footerLabel,
+        accountType: freshBank.accountType,
+        candidate: selectedCandidate,
+        openingBalance: previewOpeningBalance,
+        page1ItemCount:
+          Number.isInteger(values.page1ItemCount) && values.page1ItemCount >= 1
+            ? values.page1ItemCount
+            : freshBank.page1ItemCount,
+      };
+      const doc = buildBankStatementPdf({ bank: effectiveBank, assets });
+      const { filename, displayDateStr } = formatStatementTimestamp();
       doc.save(filename);
-      setStatusMsg(`Exported ${bank.displayName} statement PDF.`);
+
+      const exportLedger = computeBankLedger(
+        effectiveBank.openingBalance,
+        effectiveBank.transactions,
+      );
+      await recordBankStatementHistoryAction(
+        {
+          bankId: effectiveBank.id,
+          fileName: filename,
+          openingBalance: effectiveBank.openingBalance,
+          totalCredits: exportLedger.totalCredits,
+          totalDebits: exportLedger.totalDebits,
+          endingBalance: exportLedger.endingBalance,
+          transactionCount: exportLedger.transactions.length,
+          generatedAt: displayDateStr,
+        },
+        effectiveBank.slug,
+      );
+
+      setStatusMsg(
+        prepared.synced.insertedCount > 0
+          ? `Synced ${prepared.synced.insertedCount} salary credit(s), exported PDF, and saved statement history.`
+          : `Exported ${effectiveBank.displayName} statement PDF and saved history.`,
+      );
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
     } finally {
@@ -248,15 +295,15 @@ export function BankWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
             <Button variant="ghost" size="xs" render={<Link href="/banks" />} nativeButton={false}>
               <HugeiconsIcon icon={ArrowLeft01Icon} data-icon="inline-start" />
               <span>Banks</span>
             </Button>
-            <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{bank.displayName}</h1>
+            <h1 className="text-2xl font-semibold tracking-tight">{bank.displayName}</h1>
           </div>
           <p className="text-sm text-muted-foreground">
             Holder:{" "}
@@ -268,6 +315,19 @@ export function BankWorkspace({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleSyncSalary}
+            disabled={activeAction === "sync" || downloading}
+          >
+            {activeAction === "sync" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
+            )}
+            <span>{activeAction === "sync" ? "Syncing Salary..." : "Sync Salary"}</span>
+          </Button>
           <Button
             type="button"
             variant={confirmDeleteBank ? "destructive" : "outline"}
@@ -294,7 +354,7 @@ export function BankWorkspace({
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-12">
+      <div className="grid items-start gap-6 lg:grid-cols-12">
         <div className="flex flex-col gap-5 lg:col-span-5">
           <Card>
             <CardHeader className="border-b">
@@ -482,68 +542,127 @@ export function BankWorkspace({
           </Card>
         </div>
 
-        <Card className="lg:col-span-7">
-          <CardHeader className="border-b">
-            <CardTitle>Transactions Ledger</CardTitle>
-            <CardDescription className="break-words tabular-nums">
-              Opening {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits +
-              {formatInrCurrency(ledger.totalCredits, currentCurrency)} &middot; Debits -
-              {formatInrCurrency(ledger.totalDebits, currentCurrency)}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-2 sm:p-4">
-            <Table className="text-xs">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Details</TableHead>
-                  <TableHead className="text-right">Debit</TableHead>
-                  <TableHead className="text-right">Credit</TableHead>
-                  <TableHead className="text-right">Balance</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ledger.transactions.length === 0 ? (
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <Card>
+            <CardHeader className="border-b">
+              <CardTitle>Transactions Ledger</CardTitle>
+              <CardDescription className="break-words tabular-nums">
+                Opening {formatInrCurrency(previewOpeningBalance, currentCurrency)} &middot; Credits
+                +{formatInrCurrency(ledger.totalCredits, currentCurrency)} &middot; Debits -
+                {formatInrCurrency(ledger.totalDebits, currentCurrency)}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="p-2 sm:p-4">
+              <Table className="text-xs">
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
-                      No transactions recorded for this bank yet.
-                    </TableCell>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Details</TableHead>
+                    <TableHead className="text-right">Debit</TableHead>
+                    <TableHead className="text-right">Credit</TableHead>
+                    <TableHead className="text-right">Balance</TableHead>
+                    <TableHead className="text-right">Action</TableHead>
                   </TableRow>
-                ) : (
-                  ledger.transactions.map((txn) => (
-                    <TableRow key={txn.id} className="align-top">
-                      <TableCell className="font-mono">{txn.txnDate}</TableCell>
-                      <TableCell className="min-w-44 whitespace-pre-line text-muted-foreground">
-                        {txn.details}
-                      </TableCell>
-                      <TableCell className="text-right font-mono tabular-nums">
-                        {txn.debit > 0 ? formatInrCurrency(txn.debit, currentCurrency) : "-"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-medium text-primary tabular-nums">
-                        {txn.credit > 0 ? formatInrCurrency(txn.credit, currentCurrency) : "-"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-medium tabular-nums">
-                        {formatInrCurrency(txn.balance, currentCurrency)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-xs"
-                          aria-label="Delete transaction"
-                          onClick={() => handleDeleteTransaction(txn.id)}
-                        >
-                          <HugeiconsIcon icon={Delete02Icon} />
-                        </Button>
+                </TableHeader>
+                <TableBody>
+                  {ledger.transactions.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                        No transactions recorded for this bank yet.
                       </TableCell>
                     </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+                  ) : (
+                    ledger.transactions.map((txn) => (
+                      <TableRow key={txn.id} className="align-top">
+                        <TableCell className="font-mono">{txn.txnDate}</TableCell>
+                        <TableCell className="min-w-44 whitespace-pre-line text-muted-foreground">
+                          {txn.details}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {txn.debit > 0 ? formatInrCurrency(txn.debit, currentCurrency) : "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-medium text-primary tabular-nums">
+                          {txn.credit > 0 ? formatInrCurrency(txn.credit, currentCurrency) : "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-medium tabular-nums">
+                          {formatInrCurrency(txn.balance, currentCurrency)}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon-xs"
+                            aria-label="Delete transaction"
+                            onClick={() => handleDeleteTransaction(txn.id)}
+                          >
+                            <HugeiconsIcon icon={Delete02Icon} />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="border-b">
+              <CardTitle>Statement History</CardTitle>
+              <CardDescription>
+                Persisted SQLite snapshots of generated bank statement exports.
+              </CardDescription>
+              <CardAction>
+                <Badge variant="secondary" className="tabular-nums">
+                  <HugeiconsIcon icon={Clock01Icon} data-icon="inline-start" />
+                  <span>{bank.statementHistory.length} saved</span>
+                </Badge>
+              </CardAction>
+            </CardHeader>
+            <CardContent className="p-2 sm:p-4">
+              <Table className="text-xs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Generated At</TableHead>
+                    <TableHead>File</TableHead>
+                    <TableHead className="text-right">Txns</TableHead>
+                    <TableHead className="text-right">Credits</TableHead>
+                    <TableHead className="text-right">Ending Balance</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {bank.statementHistory.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                        No statement exports recorded yet. Click Export PDF to save one.
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    bank.statementHistory.map((entry) => (
+                      <TableRow key={entry.id}>
+                        <TableCell className="font-mono whitespace-nowrap tabular-nums">
+                          {entry.generatedAt}
+                        </TableCell>
+                        <TableCell className="max-w-48 truncate font-mono text-muted-foreground">
+                          {entry.fileName}
+                        </TableCell>
+                        <TableCell className="text-right font-mono tabular-nums">
+                          {entry.transactionCount}
+                        </TableCell>
+                        <TableCell className="text-right font-mono text-primary tabular-nums">
+                          +{formatInrCurrency(entry.totalCredits, currentCurrency)}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-medium tabular-nums">
+                          {formatInrCurrency(entry.endingBalance, currentCurrency)}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     </div>
   );

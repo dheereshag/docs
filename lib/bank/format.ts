@@ -1,5 +1,35 @@
+import { format, isValid, parse } from "date-fns";
 import type { BankLedgerSummary, BankTransactionDTO } from "@/lib/types/bank";
 import { pad2 } from "@/lib/utils";
+
+/** Converts an invoice `dd/MM/yyyy` payment date into bank ledger `dd MMM yyyy` format. */
+export function toBankTxnDateFromPaymentDate(ddMmYyyy: string): string {
+  const parsed = parse(ddMmYyyy.trim(), "dd/MM/yyyy", new Date());
+  if (!isValid(parsed)) {
+    return ddMmYyyy;
+  }
+  return format(parsed, "dd MMM yyyy");
+}
+
+/** Parses bank ledger `dd MMM yyyy` (or `dd/MM/yyyy`) date strings for chronological sorting. */
+export function parseBankTxnDate(txnDate: string): Date | null {
+  const trimmed = txnDate.trim();
+  const parsedAbbr = parse(trimmed, "dd MMM yyyy", new Date());
+  if (isValid(parsedAbbr)) {
+    return parsedAbbr;
+  }
+  const parsedSlash = parse(trimmed, "dd/MM/yyyy", new Date());
+  return isValid(parsedSlash) ? parsedSlash : null;
+}
+
+/** Builds a standardized Indian Bank Ontop inward remittance narration line for an invoice. */
+export function buildOntopSalaryDetails(invoiceNo: string): string {
+  const suffix = invoiceNo
+    .replace(/[^A-Za-z0-9]/g, "")
+    .slice(-6)
+    .padStart(6, "0");
+  return `INWREMIT-G0822330${suffix}-\nONTOP HOLDINGS INC-\nTRANGLO`;
+}
 
 export function formatInrCurrency(amount: number, currency = "INR"): string {
   return `${currency} ${Number(amount).toLocaleString("en-IN", {

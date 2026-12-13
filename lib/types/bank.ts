@@ -3,12 +3,26 @@ import type { CandidateDTO } from "./candidate";
 export interface BankTransactionDTO {
   id: number;
   bankId: number;
+  invoiceId: number | null;
   sortOrder: number;
   txnDate: string;
   details: string;
   debit: number;
   credit: number;
   balance?: number;
+}
+
+export interface BankStatementHistoryDTO {
+  id: number;
+  bankId: number;
+  candidateId: number;
+  fileName: string;
+  openingBalance: number;
+  totalCredits: number;
+  totalDebits: number;
+  endingBalance: number;
+  transactionCount: number;
+  generatedAt: string;
 }
 
 export interface BankDTO {
@@ -32,6 +46,7 @@ export interface BankDTO {
   pdfCreator: string;
   pdfProducer: string;
   transactions: BankTransactionDTO[];
+  statementHistory: BankStatementHistoryDTO[];
 }
 
 export interface BankLedgerSummary {

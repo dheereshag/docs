@@ -27,6 +27,7 @@ export interface InvoiceSettingsDTO {
 export interface InvoiceSlipDTO {
   id: number;
   settingsId: number;
+  candidateId: number;
   sortOrder: number;
   invoiceNo: string;
   monthLabel: string;
@@ -47,6 +48,7 @@ export interface SlipGeneratorInput {
   endYear: number;
   endMonth: number;
   dueDay: number;
+  monthlyAmountInr?: number;
   prefix?: string;
   baseInvoiceNumber?: number;
   minStep?: number;
@@ -66,5 +68,7 @@ export interface GeneratedSlipDraft {
   paymentDate: string;
   dueDateIso: string;
   exchangeRate: number;
+  amountInr: number;
+  amountUsd: number;
   metadataDateIso: string;
 }

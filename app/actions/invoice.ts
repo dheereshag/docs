@@ -1,8 +1,10 @@
 "use server";
 
-import { desc, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getStudioDb } from "@/db";
+import { candidates } from "@/db/candidates/schema";
+import { getInvoicesData } from "@/db/invoice/queries";
 import { invoiceSettings, invoices } from "@/db/invoice/schema";
 import {
   extractSqliteErrorInfo,
@@ -12,10 +14,11 @@ import {
 import { INVOICE_FIXED } from "@/lib/invoice/constants";
 import {
   computeNextBaseInvoiceNumber,
+  computeUsdAmount,
   fetchHistoricalExchangeRate,
   generateInvoiceSlipsDraft,
 } from "@/lib/invoice/format";
-import { invoiceSettingsSchema, invoiceSlipUpdateSchema } from "@/lib/validators/invoice";
+import { invoiceSettingsSchema } from "@/lib/validators/invoice";
 
 export type InvoiceActionResult =
   | { ok: true; updatedCount?: number }
@@ -33,29 +36,54 @@ export async function updateInvoiceSettingsAction(
   const db = getStudioDb();
   const { id, ...fields } = parsed.data;
 
+  const [candidate] = db
+    .select()
+    .from(candidates)
+    .where(eq(candidates.id, fields.candidateId))
+    .limit(1)
+    .all();
+
+  if (!candidate) {
+    return { ok: false, error: "Selected candidate does not exist." };
+  }
+
   let drafts: ReturnType<typeof generateInvoiceSlipsDraft> | null = null;
   if (regenerateSlips) {
-    const [latestSlip] = db
+    const existingRows = db
       .select({ invoiceNo: invoices.invoiceNo })
       .from(invoices)
-      .where(eq(invoices.settingsId, id))
-      .orderBy(desc(invoices.sortOrder), desc(invoices.id))
-      .limit(1)
+      .where(eq(invoices.candidateId, fields.candidateId))
       .all();
 
-    const baseInvoiceNumber = computeNextBaseInvoiceNumber(latestSlip?.invoiceNo);
+    let maxInvoiceNum = 0;
+    for (const row of existingRows) {
+      const match = row.invoiceNo.trim().match(/(\d+)$/);
+      if (match) {
+        const num = Number.parseInt(match[1], 10);
+        if (Number.isFinite(num) && num > maxInvoiceNum) {
+          maxInvoiceNum = num;
+        }
+      }
+    }
+
+    const baseInvoiceNumber =
+      maxInvoiceNum > 0
+        ? computeNextBaseInvoiceNumber(String(maxInvoiceNum), Math.random) +
+          parsed.data.slipCount * INVOICE_FIXED.maxStep
+        : computeNextBaseInvoiceNumber(null, Math.random);
 
     drafts = generateInvoiceSlipsDraft({
       count: parsed.data.slipCount,
       endYear: parsed.data.lastMonthYear,
       endMonth: parsed.data.lastMonthMonth,
       dueDay: parsed.data.lastMonthDay,
+      monthlyAmountInr: candidate.monthlyCompensationInr,
       prefix: INVOICE_FIXED.prefix,
       baseInvoiceNumber,
       minStep: INVOICE_FIXED.minStep,
       maxStep: INVOICE_FIXED.maxStep,
       buyer: INVOICE_FIXED.buyerCompany,
-      seed: "docs-ssot",
+      seed: null,
     });
 
     try {
@@ -66,6 +94,7 @@ export async function updateInvoiceSettingsAction(
         const rate = rates[idx];
         if (rate !== undefined) {
           draft.exchangeRate = rate;
+          draft.amountUsd = computeUsdAmount(draft.amountInr, rate);
         }
       });
     } catch (err) {
@@ -86,11 +115,31 @@ export async function updateInvoiceSettingsAction(
         return false;
       }
 
-      if (drafts) {
-        tx.delete(invoices).where(eq(invoices.settingsId, id)).run();
-        if (drafts.length > 0) {
+      if (drafts && drafts.length > 0) {
+        for (const d of drafts) {
           tx.insert(invoices)
-            .values(drafts.map((d) => ({ settingsId: id, ...d })))
+            .values({
+              settingsId: id,
+              candidateId: fields.candidateId,
+              ...d,
+            })
+            .onConflictDoUpdate({
+              target: [invoices.candidateId, invoices.dueDateIso],
+              set: {
+                settingsId: id,
+                sortOrder: d.sortOrder,
+                invoiceNo: d.invoiceNo,
+                monthLabel: d.monthLabel,
+                buyer: d.buyer,
+                issueDate: d.issueDate,
+                dueDate: d.dueDate,
+                paymentDate: d.paymentDate,
+                exchangeRate: d.exchangeRate,
+                amountInr: d.amountInr,
+                amountUsd: d.amountUsd,
+                metadataDateIso: d.metadataDateIso,
+              },
+            })
             .run();
         }
       }
@@ -111,6 +160,7 @@ export async function updateInvoiceSettingsAction(
   }
 
   revalidatePath("/invoices");
+  revalidatePath("/banks");
   revalidatePath("/");
   return { ok: true };
 }
@@ -122,22 +172,37 @@ export async function syncInvoiceFxRatesAction(): Promise<InvoiceActionResult> {
     return { ok: false, error: "Invoice settings missing." };
   }
 
-  const rows = db.select().from(invoices).where(eq(invoices.settingsId, settings.id)).all();
-  if (rows.length === 0) {
+  const activeData = getInvoicesData(db);
+  if (activeData.invoices.length === 0) {
     return { ok: true, updatedCount: 0 };
   }
 
+  const activeIds = activeData.invoices.map((item) => item.id);
+  const rows = db
+    .select()
+    .from(invoices)
+    .where(eq(invoices.candidateId, settings.candidateId))
+    .all()
+    .filter((row) => activeIds.includes(row.id));
+
   try {
     const updates = await Promise.all(
-      rows.map(async (row) => ({
-        id: row.id,
-        rate: await fetchHistoricalExchangeRate(row.dueDateIso),
-      })),
+      rows.map(async (row) => {
+        const rate = await fetchHistoricalExchangeRate(row.dueDateIso);
+        return {
+          id: row.id,
+          rate,
+          amountUsd: computeUsdAmount(row.amountInr, rate),
+        };
+      }),
     );
 
     db.transaction((tx) => {
       for (const item of updates) {
-        tx.update(invoices).set({ exchangeRate: item.rate }).where(eq(invoices.id, item.id)).run();
+        tx.update(invoices)
+          .set({ exchangeRate: item.rate, amountUsd: item.amountUsd })
+          .where(eq(invoices.id, item.id))
+          .run();
       }
     });
 
@@ -149,20 +214,4 @@ export async function syncInvoiceFxRatesAction(): Promise<InvoiceActionResult> {
       error: err instanceof Error ? err.message : "Failed to sync FX rates from currency APIs.",
     };
   }
-}
-
-export async function updateInvoiceSlipAction(input: unknown): Promise<InvoiceActionResult> {
-  const parsed = parseSchemaInput(invoiceSlipUpdateSchema, input, "Invalid invoice slip update.");
-  if (!parsed.ok) {
-    return parsed;
-  }
-
-  const db = getStudioDb();
-  const { id, ...fields } = parsed.data;
-  const info = db.update(invoices).set(fields).where(eq(invoices.id, id)).run();
-  if (info.changes === 0) {
-    return { ok: false, error: "Invoice slip not found." };
-  }
-  revalidatePath("/invoices");
-  return { ok: true };
 }

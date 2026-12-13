@@ -1,5 +1,15 @@
-import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import {
+  check,
+  index,
+  integer,
+  real,
+  sqliteTable,
+  text,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
 import { candidates } from "../candidates/schema";
+import { invoices } from "../invoice/schema";
 
 export const banks = sqliteTable(
   "banks",
@@ -35,14 +45,44 @@ export const bankTransactions = sqliteTable(
     bankId: integer("bank_id")
       .notNull()
       .references(() => banks.id, { onDelete: "cascade" }),
+    invoiceId: integer("invoice_id").references(() => invoices.id, { onDelete: "set null" }),
     sortOrder: integer("sort_order").notNull(),
     txnDate: text("txn_date").notNull(),
     details: text("details").notNull(),
     debit: real("debit").notNull().default(0),
     credit: real("credit").notNull().default(0),
   },
-  (t) => [index("bank_transactions_bank_idx").on(t.bankId)],
+  (t) => [
+    index("bank_transactions_bank_order_idx").on(t.bankId, t.sortOrder, t.id),
+    uniqueIndex("bank_transactions_bank_invoice_uidx").on(t.bankId, t.invoiceId),
+    check("bank_transactions_amounts_non_negative", sql`${t.debit} >= 0 AND ${t.credit} >= 0`),
+  ],
+);
+
+export const bankStatementHistory = sqliteTable(
+  "bank_statement_history",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    bankId: integer("bank_id")
+      .notNull()
+      .references(() => banks.id, { onDelete: "cascade" }),
+    candidateId: integer("candidate_id")
+      .notNull()
+      .references(() => candidates.id, { onDelete: "restrict" }),
+    fileName: text("file_name").notNull(),
+    openingBalance: real("opening_balance").notNull(),
+    totalCredits: real("total_credits").notNull(),
+    totalDebits: real("total_debits").notNull(),
+    endingBalance: real("ending_balance").notNull(),
+    transactionCount: integer("transaction_count").notNull(),
+    generatedAt: text("generated_at").notNull(),
+  },
+  (t) => [
+    index("bank_statement_history_bank_idx").on(t.bankId, t.generatedAt, t.id),
+    index("bank_statement_history_candidate_idx").on(t.candidateId),
+  ],
 );
 
 export type BankRow = typeof banks.$inferSelect;
 export type BankTransactionRow = typeof bankTransactions.$inferSelect;
+export type BankStatementHistoryRow = typeof bankStatementHistory.$inferSelect;

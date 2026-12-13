@@ -29,7 +29,7 @@ export const taxhoaLetters = sqliteTable(
     subject: text("subject").notNull(),
     metadataDateIso: text("metadata_date_iso").notNull(),
   },
-  (t) => [index("taxhoa_letters_settings_idx").on(t.settingsId)],
+  (t) => [index("taxhoa_letters_settings_id_idx").on(t.settingsId, t.id)],
 );
 
 export type TaxhoaSettingsRow = typeof taxhoaSettings.$inferSelect;

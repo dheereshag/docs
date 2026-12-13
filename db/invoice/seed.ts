@@ -2,7 +2,12 @@ import { getStudioDb, type StudioDbOrTx } from "../index";
 import { ensureDefaultCandidate } from "../candidates/seed";
 import { invoiceSettings, invoices } from "./schema";
 import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
-import { fetchHistoricalExchangeRate, generateInvoiceSlipsDraft } from "@/lib/invoice/format";
+import {
+  computeUsdAmount,
+  fetchHistoricalExchangeRate,
+  generateInvoiceSlipsDraft,
+  getDefaultAnchorDate,
+} from "@/lib/invoice/format";
 
 export async function prepareInvoiceSeedRates(
   slipDrafts: ReturnType<typeof generateInvoiceSlipsDraft>,
@@ -21,7 +26,9 @@ export async function prepareInvoiceSeedRates(
     }),
   );
   slipDrafts.forEach((draft, idx) => {
-    draft.exchangeRate = rates[idx] ?? DEFAULT_OFFLINE_SEED_RATE;
+    const rate = rates[idx] ?? DEFAULT_OFFLINE_SEED_RATE;
+    draft.exchangeRate = rate;
+    draft.amountUsd = computeUsdAmount(draft.amountInr, rate);
   });
 }
 
@@ -30,6 +37,7 @@ export function insertInvoiceSeedRows(
   options: {
     reset?: boolean;
     candidateId?: number;
+    monthlyAmountInr?: number;
     prefetchedDrafts?: ReturnType<typeof generateInvoiceSlipsDraft>;
   } = {},
 ): { seeded: boolean } {
@@ -45,16 +53,19 @@ export function insertInvoiceSeedRows(
     db.delete(invoiceSettings).run();
   }
 
-  const candidateId = options.candidateId ?? ensureDefaultCandidate(db).id;
+  const candidate = options.candidateId ? null : ensureDefaultCandidate(db);
+  const candidateId = options.candidateId ?? candidate!.id;
+  const monthlyAmountInr = options.monthlyAmountInr ?? candidate?.monthlyCompensationInr ?? 92000;
+  const anchor = getDefaultAnchorDate();
 
   const [settings] = db
     .insert(invoiceSettings)
     .values({
       candidateId,
       slipCount: 6,
-      lastMonthYear: 2026,
-      lastMonthMonth: 10,
-      lastMonthDay: 5,
+      lastMonthYear: anchor.year,
+      lastMonthMonth: anchor.month,
+      lastMonthDay: anchor.day,
     })
     .returning()
     .all();
@@ -66,6 +77,7 @@ export function insertInvoiceSeedRows(
       endYear: settings.lastMonthYear,
       endMonth: settings.lastMonthMonth,
       dueDay: settings.lastMonthDay,
+      monthlyAmountInr,
       prefix: INVOICE_FIXED.prefix,
       baseInvoiceNumber: INVOICE_FIXED.defaultBaseInvoiceNumber,
       minStep: INVOICE_FIXED.minStep,
@@ -79,6 +91,7 @@ export function insertInvoiceSeedRows(
     .values(
       slipDrafts.map((draft) => ({
         settingsId: settings.id,
+        candidateId,
         ...draft,
       })),
     )
@@ -98,11 +111,13 @@ export async function seedInvoiceDatabase(
     return { seeded: false };
   }
 
+  const anchor = getDefaultAnchorDate();
   const slipDrafts = generateInvoiceSlipsDraft({
     count: 6,
-    endYear: 2026,
-    endMonth: 10,
-    dueDay: 5,
+    endYear: anchor.year,
+    endMonth: anchor.month,
+    dueDay: anchor.day,
+    monthlyAmountInr: 92000,
     prefix: INVOICE_FIXED.prefix,
     baseInvoiceNumber: INVOICE_FIXED.defaultBaseInvoiceNumber,
     minStep: INVOICE_FIXED.minStep,

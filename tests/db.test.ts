@@ -8,9 +8,13 @@ import { seedInvoiceDatabase } from "@/db/invoice/seed";
 import { seedStudioDatabase } from "@/db/seed";
 import { getTaxhoaData } from "@/db/taxhoa/queries";
 import { seedTaxhoaDatabase } from "@/db/taxhoa/seed";
-import { bankSchema, bankTransactionSchema } from "@/lib/validators/bank";
+import {
+  bankSchema,
+  bankStatementHistorySchema,
+  bankTransactionSchema,
+} from "@/lib/validators/bank";
 import { candidateSchema } from "@/lib/validators/candidate";
-import { invoiceSettingsSchema, invoiceSlipUpdateSchema } from "@/lib/validators/invoice";
+import { invoiceSettingsSchema } from "@/lib/validators/invoice";
 import { taxhoaSettingsSchema } from "@/lib/validators/taxhoa";
 import { STUDIO_SCHEMA_SQL } from "./test-helpers";
 
@@ -46,6 +50,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
 
     const idbi = getBankBySlug("idbi", db);
     expect(idbi?.transactions).toHaveLength(16);
+    expect(idbi?.statementHistory).toEqual([]);
     expect(getBankBySlug("idfc", db)?.transactions).toHaveLength(0);
     expect(getBankBySlug("missing", db)).toBeNull();
 
@@ -170,19 +175,29 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
       }).success,
     ).toBe(false);
     expect(
-      invoiceSlipUpdateSchema.safeParse({
-        id: 1,
-        invoiceNo: "ONTOP1",
-        monthLabel: "Oct 2026",
-        buyer: "Buyer",
-        issueDate: "28/09/2026",
-        dueDate: "05/10/2026",
-        paymentDate: "05/10/2026",
-        dueDateIso: "invalid-date",
-        exchangeRate: 84,
+      bankStatementHistorySchema.safeParse({
+        bankId: 1,
+        fileName: "AccountStatement.pdf",
+        openingBalance: 100,
+        totalCredits: 500,
+        totalDebits: 100,
+        endingBalance: 500,
+        transactionCount: 2,
+        generatedAt: "12/12/2026, 10:00:00",
+      }).success,
+    ).toBe(true);
+    expect(
+      bankStatementHistorySchema.safeParse({
+        bankId: 1,
+        fileName: "",
+        openingBalance: 0,
+        totalCredits: -1,
+        totalDebits: 0,
+        endingBalance: 0,
+        transactionCount: 0,
+        generatedAt: "",
       }).success,
     ).toBe(false);
-    expect(invoiceSlipUpdateSchema.safeParse({ id: 1, exchangeRate: -1 }).success).toBe(false);
 
     expect(
       taxhoaSettingsSchema.safeParse({

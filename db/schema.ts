@@ -1,5 +1,5 @@
 import { defineRelations } from "drizzle-orm";
-import { bankTransactions, banks } from "./bank/schema";
+import { bankStatementHistory, bankTransactions, banks } from "./bank/schema";
 import { candidates } from "./candidates/schema";
 import { invoiceSettings, invoices } from "./invoice/schema";
 import { taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
@@ -18,6 +18,7 @@ export const studioRelations = defineRelations(
     invoices,
     banks,
     bankTransactions,
+    bankStatementHistory,
   },
   (r) => ({
     candidates: {
@@ -29,9 +30,17 @@ export const studioRelations = defineRelations(
         from: r.candidates.id,
         to: r.invoiceSettings.candidateId,
       }),
+      invoices: r.many.invoices({
+        from: r.candidates.id,
+        to: r.invoices.candidateId,
+      }),
       banks: r.many.banks({
         from: r.candidates.id,
         to: r.banks.candidateId,
+      }),
+      bankStatementHistory: r.many.bankStatementHistory({
+        from: r.candidates.id,
+        to: r.bankStatementHistory.candidateId,
       }),
     },
     taxhoaSettings: {
@@ -65,6 +74,14 @@ export const studioRelations = defineRelations(
         from: r.invoices.settingsId,
         to: r.invoiceSettings.id,
       }),
+      candidate: r.one.candidates({
+        from: r.invoices.candidateId,
+        to: r.candidates.id,
+      }),
+      bankTransactions: r.many.bankTransactions({
+        from: r.invoices.id,
+        to: r.bankTransactions.invoiceId,
+      }),
     },
     banks: {
       candidate: r.one.candidates({
@@ -75,11 +92,29 @@ export const studioRelations = defineRelations(
         from: r.banks.id,
         to: r.bankTransactions.bankId,
       }),
+      statementHistory: r.many.bankStatementHistory({
+        from: r.banks.id,
+        to: r.bankStatementHistory.bankId,
+      }),
     },
     bankTransactions: {
       bank: r.one.banks({
         from: r.bankTransactions.bankId,
         to: r.banks.id,
+      }),
+      invoice: r.one.invoices({
+        from: r.bankTransactions.invoiceId,
+        to: r.invoices.id,
+      }),
+    },
+    bankStatementHistory: {
+      bank: r.one.banks({
+        from: r.bankStatementHistory.bankId,
+        to: r.banks.id,
+      }),
+      candidate: r.one.candidates({
+        from: r.bankStatementHistory.candidateId,
+        to: r.candidates.id,
       }),
     },
   }),

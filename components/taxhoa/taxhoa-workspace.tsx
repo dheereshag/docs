@@ -186,10 +186,10 @@ export function TaxhoaWorkspace({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             TaxHoa HR Letters
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -208,7 +208,7 @@ export function TaxhoaWorkspace({
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-      <div className="grid items-start gap-5 lg:grid-cols-12">
+      <div className="grid items-start gap-6 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <TaxhoaConfigForm
             control={control}
@@ -238,7 +238,7 @@ export function TaxhoaWorkspace({
               Export individual HR letters for {selectedCandidate.fullName}.
             </CardDescription>
           </CardHeader>
-          <CardContent className="flex flex-col gap-2.5">
+          <CardContent className="divide-y p-0">
             {taxhoa.letters.map((letter) => (
               <PdfExportRow
                 key={letter.id}

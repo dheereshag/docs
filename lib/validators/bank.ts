@@ -66,3 +66,14 @@ export const bankTransactionSchema = z.object({
     .number({ error: "Credit must be a valid number" })
     .min(0, { error: "Credit cannot be negative" }),
 });
+
+export const bankStatementHistorySchema = z.object({
+  bankId: z.int().positive(),
+  fileName: requiredText("File name is required"),
+  openingBalance: z.number({ error: "Opening balance must be a valid number" }),
+  totalCredits: z.number().min(0),
+  totalDebits: z.number().min(0),
+  endingBalance: z.number({ error: "Ending balance must be a valid number" }),
+  transactionCount: z.int().min(0),
+  generatedAt: requiredText("Generated timestamp is required"),
+});

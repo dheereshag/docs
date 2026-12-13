@@ -1,9 +1,4 @@
 import * as z from "zod";
-import { collapseWhitespace } from "@/lib/candidates/format";
-
-function requiredText(error: string, minLength = 1) {
-  return z.string({ error }).overwrite(collapseWhitespace).min(minLength, { error });
-}
 
 export const invoiceSellerSchema = z.object({
   id: z.int().positive(),
@@ -33,24 +28,4 @@ export const invoiceSettingsSchema = z.object({
     .int({ error: "Due day must be a whole number" })
     .min(1, { error: "Day must be 1-31" })
     .max(31, { error: "Day must be 1-31" }),
-});
-
-export const invoiceSlipFxSchema = z.object({
-  exchangeRate: z
-    .number({ error: "Exchange rate must be a valid number" })
-    .positive({ error: "Exchange rate must be positive" }),
-});
-
-export const invoiceSlipUpdateSchema = z.object({
-  id: z.int().positive(),
-  invoiceNo: requiredText("Invoice number is required"),
-  monthLabel: requiredText("Month label is required"),
-  buyer: requiredText("Buyer is required"),
-  issueDate: requiredText("Issue date is required"),
-  dueDate: requiredText("Due date is required"),
-  paymentDate: requiredText("Payment date is required"),
-  dueDateIso: z.iso.date({ error: "Due date ISO must be YYYY-MM-DD" }),
-  exchangeRate: z
-    .number({ error: "Exchange rate must be a valid number" })
-    .positive({ error: "Exchange rate must be positive" }),
 });

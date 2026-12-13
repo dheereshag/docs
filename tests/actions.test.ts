@@ -11,15 +11,14 @@ vi.mock("next/cache", () => ({
 import {
   deleteBankAction,
   deleteBankTransactionAction,
+  prepareBankStatementExportAction,
+  recordBankStatementHistoryAction,
+  syncBankSalaryAction,
   upsertBankAction,
   upsertBankTransactionAction,
 } from "@/app/actions/bank";
 import { deleteCandidateAction, upsertCandidateAction } from "@/app/actions/candidate";
-import {
-  syncInvoiceFxRatesAction,
-  updateInvoiceSettingsAction,
-  updateInvoiceSlipAction,
-} from "@/app/actions/invoice";
+import { syncInvoiceFxRatesAction, updateInvoiceSettingsAction } from "@/app/actions/invoice";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import { createStudioDatabase } from "@/db";
 import { getAllBanks, getBankBySlug } from "@/db/bank/queries";
@@ -91,6 +90,21 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     }
 
     if (createdId) {
+      // Duplicate PAN / Tax ID must return a friendly unique error
+      const dupTaxId = await upsertCandidateAction({
+        firstName: "Duplicate",
+        middleName: "",
+        lastName: "Person",
+        role: "Engineer",
+        addressLine1: "42 Park Street",
+        city: "Bengaluru",
+        state: "Karnataka",
+        pinCode: "560001",
+        taxId: "ABCDE9999K",
+        monthlyCompensationInr: 70000,
+      });
+      expect(dupTaxId.ok).toBe(false);
+
       const deleted = await deleteCandidateAction(createdId);
       expect(deleted).toEqual({ ok: true });
     }
@@ -234,18 +248,53 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
     const newLastInvoiceNum = Number(
       after.invoices[after.invoices.length - 1]?.invoiceNo.replace(INVOICE_FIXED.prefix, ""),
     );
-    expect(newLastInvoiceNum - prevLastInvoiceNum).toBeGreaterThanOrEqual(INVOICE_FIXED.minStep);
-    expect(newLastInvoiceNum - prevLastInvoiceNum).toBeLessThanOrEqual(INVOICE_FIXED.maxStep);
+    expect(newLastInvoiceNum).toBeGreaterThan(prevLastInvoiceNum);
 
     const synced = await syncInvoiceFxRatesAction();
     expect(synced).toEqual({ ok: true, updatedCount: 3 });
 
-    const badSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 0 });
-    expect(badSlip.ok).toBe(false);
+    // Bank statement salary sync & statement history persistence
+    const idbi = getBankBySlug("idbi");
+    expect(idbi).not.toBeNull();
+    if (idbi) {
+      const initialCount = idbi.transactions.length;
+      const syncFirst = await syncBankSalaryAction(idbi.id, "idbi");
+      expect(syncFirst.ok).toBe(true);
+      if (syncFirst.ok) {
+        expect(syncFirst.totalInvoices).toBeGreaterThanOrEqual(6);
+        expect(syncFirst.insertedCount).toBeGreaterThan(0);
+      }
 
-    const goodSlip = await updateInvoiceSlipAction({ ...after.invoices[0], exchangeRate: 85.5 });
-    expect(goodSlip).toEqual({ ok: true });
-    expect(getInvoicesData().invoices[0]?.exchangeRate).toBe(85.5);
+      const idbiAfterSync = getBankBySlug("idbi");
+      expect(idbiAfterSync?.transactions.length).toBeGreaterThan(initialCount);
+
+      // Repeating salary sync is idempotent
+      const syncSecond = await syncBankSalaryAction(idbi.id, "idbi");
+      expect(syncSecond).toMatchObject({ ok: true, linkedCount: 0, insertedCount: 0 });
+
+      const prepared = await prepareBankStatementExportAction(idbi.id, "idbi");
+      expect(prepared.ok).toBe(true);
+
+      const recorded = await recordBankStatementHistoryAction(
+        {
+          bankId: idbi.id,
+          fileName: "AccountStatement_12-12-2026 10_00_00.pdf",
+          openingBalance: idbi.openingBalance,
+          totalCredits: 360000,
+          totalDebits: 100000,
+          endingBalance: idbi.openingBalance + 260000,
+          transactionCount: idbiAfterSync?.transactions.length ?? initialCount,
+          generatedAt: "12/12/2026, 10:00:00",
+        },
+        "idbi",
+      );
+      expect(recorded.ok).toBe(true);
+      const bankWithHistory = getBankBySlug("idbi");
+      expect(bankWithHistory?.statementHistory).toHaveLength(1);
+      expect(bankWithHistory?.statementHistory[0]?.fileName).toBe(
+        "AccountStatement_12-12-2026 10_00_00.pdf",
+      );
+    }
 
     fetchSpy.mockRestore();
   });

@@ -7,6 +7,7 @@ import { candidates } from "@/db/candidates/schema";
 import {
   extractSqliteErrorInfo,
   isSqliteForeignKeyError,
+  isSqliteUniqueError,
   parseSchemaInput,
   revalidateAllModules,
 } from "@/lib/actions/helpers";
@@ -47,6 +48,12 @@ export async function upsertCandidateAction(input: unknown): Promise<CandidateAc
     revalidateAllModules();
     return { ok: true, candidate };
   } catch (err) {
+    if (isSqliteUniqueError(err)) {
+      return {
+        ok: false,
+        error: "A candidate with this Tax ID / PAN already exists.",
+      };
+    }
     return {
       ok: false,
       error: extractSqliteErrorInfo(err).message || "Failed to save candidate.",

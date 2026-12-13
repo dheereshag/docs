@@ -1,6 +1,31 @@
+import { subDays } from "date-fns";
 import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
 import type { GeneratedSlipDraft, SlipGeneratorInput } from "@/lib/types/invoice";
 import { pad2 } from "@/lib/utils";
+
+/**
+ * Returns the 5th of the current month when `today` is the 5th or later,
+ * otherwise the 5th of the previous month.
+ */
+export function getDefaultAnchorDate(today: Date = new Date()): {
+  year: number;
+  month: number;
+  day: number;
+} {
+  if (today.getDate() >= 5) {
+    return {
+      year: today.getFullYear(),
+      month: today.getMonth() + 1,
+      day: 5,
+    };
+  }
+  const prevMonth = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  return {
+    year: prevMonth.getFullYear(),
+    month: prevMonth.getMonth() + 1,
+    day: 5,
+  };
+}
 
 export function formatInrAmount(amount: number): string {
   return `${Number(amount).toLocaleString("en-IN")} INR`;
@@ -10,13 +35,22 @@ export function formatRateText(rate: number): string {
   return `1 USD = ${Number(rate).toFixed(5)} INR`;
 }
 
-export function formatUsdFromInr(inrAmount: number, rate: number): string {
+export function computeUsdAmount(inrAmount: number, rate: number): number {
   const safeRate = rate > 0 ? rate : 1;
-  const usd = inrAmount / safeRate;
-  return `${usd.toLocaleString("en-US", {
+  return Number((inrAmount / safeRate).toFixed(2));
+}
+
+export function formatUsdAmount(usdAmount: number): string {
+  return `${Number(usdAmount).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })} USD`;
+}
+
+export function formatUsdFromInr(inrAmount: number, rate: number): string {
+  const safeRate = rate > 0 ? rate : 1;
+  const usd = inrAmount / safeRate;
+  return formatUsdAmount(usd);
 }
 
 export function computeNextBaseInvoiceNumber(
@@ -62,6 +96,7 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
     endYear,
     endMonth,
     dueDay,
+    monthlyAmountInr = 92000,
     prefix = INVOICE_FIXED.prefix,
     baseInvoiceNumber = INVOICE_FIXED.defaultBaseInvoiceNumber,
     minStep = INVOICE_FIXED.minStep,
@@ -95,6 +130,12 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
     const dayPad = pad2(clampedDay);
     const monthName = d.toLocaleString("en-US", { month: "long" });
 
+    const dueDateObj = new Date(y, m - 1, clampedDay);
+    // Contractor payment happens 1-4 days prior to the invoice due date
+    const paymentOffsetDays = Math.floor(rng() * 4) + 1;
+    const paymentDateObj = subDays(dueDateObj, paymentOffsetDays);
+    const paymentDateStr = `${pad2(paymentDateObj.getDate())}/${pad2(paymentDateObj.getMonth() + 1)}/${paymentDateObj.getFullYear()}`;
+
     const prevDate = new Date(y, m - 2, 28);
     const prevY = prevDate.getFullYear();
     const prevMPad = pad2(prevDate.getMonth() + 1);
@@ -107,9 +148,11 @@ export function generateInvoiceSlipsDraft(input: SlipGeneratorInput): GeneratedS
       buyer,
       issueDate: `28/${prevMPad}/${prevY}`,
       dueDate: `${dayPad}/${mPad}/${y}`,
-      paymentDate: `${dayPad}/${mPad}/${y}`,
+      paymentDate: paymentDateStr,
       dueDateIso: `${y}-${mPad}-${dayPad}`,
       exchangeRate: defaultExchangeRate,
+      amountInr: monthlyAmountInr,
+      amountUsd: computeUsdAmount(monthlyAmountInr, defaultExchangeRate),
       metadataDateIso: new Date(Date.UTC(y, m, 9, 1, 22, 31)).toISOString(),
     });
   }

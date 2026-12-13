@@ -36,6 +36,8 @@ export function createStudioDatabase(dbPath: string = resolveStudioDatabasePath(
   const sqlite = new Database(dbPath);
   sqlite.pragma("foreign_keys = ON");
   sqlite.pragma("journal_mode = WAL");
+  sqlite.pragma("busy_timeout = 5000");
+  sqlite.pragma("synchronous = NORMAL");
   const db = drizzle({ client: sqlite, relations: studioRelations });
   return { sqlite, db };
 }

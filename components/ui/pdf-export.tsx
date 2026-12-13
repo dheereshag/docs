@@ -83,7 +83,7 @@ export function PdfExportRow({
   onExport: () => void;
 }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-3 rounded-xl border bg-muted/25 p-3.5 transition-colors hover:bg-muted/45 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 px-5 py-3.5 transition-colors hover:bg-muted/35 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 text-sm font-medium text-foreground">
           {title}
@@ -91,7 +91,7 @@ export function PdfExportRow({
         {subtitle ? <div className="mt-1 text-xs text-muted-foreground">{subtitle}</div> : null}
         {meta ? <div className="mt-1 text-xs text-muted-foreground">{meta}</div> : null}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex shrink-0 flex-wrap items-center gap-2">
         {extraActions}
         <PdfExportButton loading={loading} disabled={disabled} onClick={onExport} />
       </div>

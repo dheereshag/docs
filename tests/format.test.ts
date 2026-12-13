@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { computeBankLedger, formatInrCurrency, formatStatementTimestamp } from "@/lib/bank/format";
+import { parse, differenceInCalendarDays } from "date-fns";
+import {
+  buildOntopSalaryDetails,
+  computeBankLedger,
+  formatInrCurrency,
+  formatStatementTimestamp,
+  parseBankTxnDate,
+  toBankTxnDateFromPaymentDate,
+} from "@/lib/bank/format";
 import {
   collapseMultilineWhitespace,
   collapseWhitespace,
@@ -13,6 +21,7 @@ import {
   formatRateText,
   formatUsdFromInr,
   generateInvoiceSlipsDraft,
+  getDefaultAnchorDate,
 } from "@/lib/invoice/format";
 import {
   deriveOfferDeadline,
@@ -66,13 +75,39 @@ describe("module format and ledger helpers", () => {
     expect(computeNextBaseInvoiceNumber("ONTOP1074823", () => 0.99999)).toBe(
       1074823 + INVOICE_FIXED.maxStep,
     );
+
+    expect(getDefaultAnchorDate(new Date(2026, 11, 12))).toEqual({
+      year: 2026,
+      month: 12,
+      day: 5,
+    });
+    expect(getDefaultAnchorDate(new Date(2026, 11, 5))).toEqual({
+      year: 2026,
+      month: 12,
+      day: 5,
+    });
+    expect(getDefaultAnchorDate(new Date(2026, 11, 4))).toEqual({
+      year: 2026,
+      month: 11,
+      day: 5,
+    });
+    expect(getDefaultAnchorDate(new Date(2026, 0, 2))).toEqual({
+      year: 2025,
+      month: 12,
+      day: 5,
+    });
   });
 
-  it("computes bank running balances and totals accurately", () => {
+  it("computes bank running balances, salary dates, and Ontop narration accurately", () => {
+    expect(toBankTxnDateFromPaymentDate("03/12/2026")).toBe("03 Dec 2026");
+    expect(parseBankTxnDate("03 Dec 2026")?.getMonth()).toBe(11);
+    expect(buildOntopSalaryDetails("ONTOP1074823")).toContain("ONTOP HOLDINGS INC-");
+
     const ledger = computeBankLedger(1000, [
       {
         id: 1,
         bankId: 1,
+        invoiceId: null,
         sortOrder: 1,
         txnDate: "01 Aug 2026",
         details: "Credit",
@@ -82,6 +117,7 @@ describe("module format and ledger helpers", () => {
       {
         id: 2,
         bankId: 1,
+        invoiceId: null,
         sortOrder: 2,
         txnDate: "02 Aug 2026",
         details: "Debit",
@@ -120,6 +156,7 @@ describe("module format and ledger helpers", () => {
       endYear: 2026,
       endMonth: 10,
       dueDay: 5,
+      monthlyAmountInr: 92000,
       seed: "test-seed",
     });
 
@@ -129,6 +166,16 @@ describe("module format and ledger helpers", () => {
     expect(slips[2]?.dueDateIso).toBe("2026-10-05");
     expect(slips[2]?.invoiceNo).toBe("ONTOP1074823");
     expect(slips[0]?.buyer).toBe("Amoeba Global FZ LLC");
+    expect(slips[0]?.amountInr).toBe(92000);
+    expect(slips[0]?.amountUsd).toBeGreaterThan(0);
+
+    for (const slip of slips) {
+      const due = parse(slip.dueDate, "dd/MM/yyyy", new Date());
+      const paid = parse(slip.paymentDate, "dd/MM/yyyy", new Date());
+      const diff = differenceInCalendarDays(due, paid);
+      expect(diff).toBeGreaterThanOrEqual(1);
+      expect(diff).toBeLessThanOrEqual(4);
+    }
 
     expect(
       generateInvoiceSlipsDraft({

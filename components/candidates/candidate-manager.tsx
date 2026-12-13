@@ -17,14 +17,7 @@ import type { CandidateWithUsageDTO } from "@/db/candidates/queries";
 import { CandidateFormModal } from "@/components/candidates/candidate-form-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Spinner } from "@/components/ui/spinner";
 import { StatusBanner } from "@/components/ui/status-banner";
@@ -53,60 +46,59 @@ export function CandidateManager({
   }
 
   return (
-    <Card>
-      <CardHeader className="border-b">
-        <CardTitle className="flex items-center gap-2 text-lg">
-          <HugeiconsIcon icon={User02Icon} className="size-4 text-primary" />
-          <span>Candidates</span>
-        </CardTitle>
-        <CardDescription>
-          Shared person, address, and compensation details used across all document suites.
-        </CardDescription>
-        <CardAction>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-          >
-            <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
-            <span>New Candidate</span>
-          </Button>
-        </CardAction>
-      </CardHeader>
+    <section className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-foreground">
+            <HugeiconsIcon icon={User02Icon} className="size-4 text-primary" />
+            <span>Candidates</span>
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Shared person, address, and compensation details used across all document suites.
+          </p>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          onClick={() => {
+            setEditing(null);
+            setModalOpen(true);
+          }}
+        >
+          <HugeiconsIcon icon={PlusSignIcon} data-icon="inline-start" />
+          <span>New Candidate</span>
+        </Button>
+      </div>
 
-      <CardContent className="flex flex-col gap-3">
-        <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
+      <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
-        <div className="grid gap-3 md:grid-cols-2">
-          {candidates.map((candidate) => {
-            const totalRefs =
-              candidate.usage.taxhoa + candidate.usage.invoices + candidate.usage.banks;
-            const isDeleting = pending && deletingId === candidate.id;
+      <div className="grid gap-4 md:grid-cols-2">
+        {candidates.map((candidate) => {
+          const totalRefs =
+            candidate.usage.taxhoa + candidate.usage.invoices + candidate.usage.banks;
+          const isDeleting = pending && deletingId === candidate.id;
 
-            return (
-              <div
-                key={candidate.id}
-                className="flex flex-col justify-between gap-2.5 rounded-xl border bg-muted/25 p-3.5"
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <span className="font-semibold text-foreground">{candidate.fullName}</span>
-                      <p className="text-xs text-muted-foreground">{candidate.role}</p>
-                    </div>
-                    <Badge variant="secondary" className="font-mono tabular-nums">
-                      <HugeiconsIcon icon={Wallet01Icon} data-icon="inline-start" />
-                      <span>{formatSalaryInr(candidate.monthlyCompensationInr)}</span>
-                    </Badge>
+          return (
+            <Card key={candidate.id} className="flex flex-col justify-between">
+              <CardHeader className="pb-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <CardTitle className="text-base font-semibold">{candidate.fullName}</CardTitle>
+                    <CardDescription className="text-xs">{candidate.role}</CardDescription>
                   </div>
+                  <Badge variant="secondary" className="font-mono tabular-nums">
+                    <HugeiconsIcon icon={Wallet01Icon} data-icon="inline-start" />
+                    <span>{formatSalaryInr(candidate.monthlyCompensationInr)}</span>
+                  </Badge>
+                </div>
+              </CardHeader>
 
-                  <p className="text-xs text-muted-foreground">
+              <CardContent className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+                  <p>
                     {candidate.addressLine1}, {formatCandidateCityStatePin(candidate)}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p>
                     PAN / Tax ID:{" "}
                     <span className="font-mono text-foreground">{candidate.taxId}</span>
                   </p>
@@ -160,11 +152,11 @@ export function CandidateManager({
                     </Button>
                   </div>
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      </CardContent>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
 
       <CandidateFormModal
         open={modalOpen}
@@ -172,6 +164,6 @@ export function CandidateManager({
         onClose={() => setModalOpen(false)}
         onSaved={(saved) => setStatusMsg(`Saved candidate "${saved.fullName}".`)}
       />
-    </Card>
+    </section>
   );
 }

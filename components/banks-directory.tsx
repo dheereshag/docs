@@ -125,12 +125,12 @@ export function BanksDirectory({
   }
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-col gap-1">
-          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">Bank Statements</h1>
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">Bank Statements</h1>
           <p className="text-sm text-muted-foreground">
-            Manage bank accounts, transactions, and statement exports.
+            Manage bank accounts, synced salary transactions, and statement export history.
           </p>
         </div>
         <Button type="button" onClick={() => setShowNew((prev) => !prev)} className="w-fit">

@@ -1,6 +1,6 @@
 import { getStudioDb, type StudioDbClient } from "./index";
 import { seedBankDatabase } from "./bank/seed";
-import { bankTransactions, banks } from "./bank/schema";
+import { bankStatementHistory, bankTransactions, banks } from "./bank/schema";
 import { candidates } from "./candidates/schema";
 import { ensureDefaultCandidate } from "./candidates/seed";
 import { insertInvoiceSeedRows, prepareInvoiceSeedRates } from "./invoice/seed";
@@ -8,7 +8,7 @@ import { invoiceSettings, invoices } from "./invoice/schema";
 import { seedTaxhoaDatabase } from "./taxhoa/seed";
 import { taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
 import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
-import { generateInvoiceSlipsDraft } from "@/lib/invoice/format";
+import { generateInvoiceSlipsDraft, getDefaultAnchorDate } from "@/lib/invoice/format";
 
 export async function seedStudioDatabase(
   db: StudioDbClient = getStudioDb(),
@@ -23,11 +23,13 @@ export async function seedStudioDatabase(
   const existingInvoices = db.select().from(invoiceSettings).limit(1).all();
   let prefetchedDrafts: ReturnType<typeof generateInvoiceSlipsDraft> | undefined;
   if (existingInvoices.length === 0 || reset) {
+    const anchor = getDefaultAnchorDate();
     prefetchedDrafts = generateInvoiceSlipsDraft({
       count: 6,
-      endYear: 2026,
-      endMonth: 10,
-      dueDay: 5,
+      endYear: anchor.year,
+      endMonth: anchor.month,
+      dueDay: anchor.day,
+      monthlyAmountInr: 92000,
       prefix: INVOICE_FIXED.prefix,
       baseInvoiceNumber: INVOICE_FIXED.defaultBaseInvoiceNumber,
       minStep: INVOICE_FIXED.minStep,
@@ -43,10 +45,11 @@ export async function seedStudioDatabase(
     if (reset) {
       tx.delete(taxhoaLetters).run();
       tx.delete(taxhoaSettings).run();
-      tx.delete(invoices).run();
-      tx.delete(invoiceSettings).run();
+      tx.delete(bankStatementHistory).run();
       tx.delete(bankTransactions).run();
       tx.delete(banks).run();
+      tx.delete(invoices).run();
+      tx.delete(invoiceSettings).run();
       tx.delete(candidates).run();
     }
 
@@ -58,6 +61,7 @@ export async function seedStudioDatabase(
     const { seeded: invoiceSeeded } = insertInvoiceSeedRows(tx, {
       reset: false,
       candidateId: candidate.id,
+      monthlyAmountInr: candidate.monthlyCompensationInr,
       prefetchedDrafts,
     });
     const { seeded: bankSeeded } = seedBankDatabase(tx, {
