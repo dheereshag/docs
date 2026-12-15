@@ -10,6 +10,7 @@ import {
   computeNextBaseInvoiceNumber,
   fetchHistoricalExchangeRate,
   formatInrAmount,
+  formatInvoicePdfInrAmount,
   formatRateText,
   formatUsdFromInr,
   generateInvoiceSlipsDraft,
@@ -97,6 +98,8 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
 
   it("formats INR, salary, and USD currency strings", () => {
     expect(formatInrAmount(92000)).toBe("92,000 INR");
+    expect(formatInvoicePdfInrAmount(120000)).toBe("120,000.00 INR");
+    expect(formatInvoicePdfInrAmount(280000)).toBe("280,000.00 INR");
     expect(formatSalaryInr(92000)).toBe("INR 92,000");
     expect(formatRateText(82.15)).toBe("1 USD = 82.150000 INR");
     expect(formatRateText(84.12345678)).toBe("1 USD = 84.123457 INR");

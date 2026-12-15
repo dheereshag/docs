@@ -32,6 +32,13 @@ export function formatInrAmount(amount: number): string {
   return `${Number(amount).toLocaleString("en-IN")} INR`;
 }
 
+export function formatInvoicePdfInrAmount(amount: number): string {
+  return `${Number(amount).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} INR`;
+}
+
 export function formatRateText(rate: number): string {
   return `1 USD = ${Number(rate).toFixed(6)} INR`;
 }

@@ -1,6 +1,16 @@
 import { jsPDF } from "jspdf";
+import { formatInvoicePdfInrAmount } from "@/lib/invoice/format";
 import { drawInvoiceFooterAndDisclaimer, drawInvoiceHeaderAndParties } from "./invoice-layout";
 import type { InvoiceSettingsDTO, InvoiceSlipDTO } from "@/lib/types/invoice";
+
+function resolvePdfInrText(settings: InvoiceSettingsDTO, slip: InvoiceSlipDTO): string {
+  const numericAmount = Number(settings.candidate.monthlyCompensationInr);
+  if (Number.isFinite(numericAmount) && numericAmount > 0) {
+    return formatInvoicePdfInrAmount(numericAmount);
+  }
+  const parsed = Number(slip.amountInr.replace(/[^0-9.]/g, ""));
+  return Number.isFinite(parsed) && parsed > 0 ? formatInvoicePdfInrAmount(parsed) : slip.amountInr;
+}
 
 export function buildInvoicePdf(params: {
   settings: InvoiceSettingsDTO;
@@ -9,11 +19,12 @@ export function buildInvoicePdf(params: {
   const { settings, slip } = params;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const pageHeight = doc.internal.pageSize.getHeight();
-  const marginX = 48;
-  const contentWidth = pageWidth - marginX * 2;
-  const col1X = marginX;
-  const col2X = marginX + contentWidth * 0.39;
+  const boxX = 45;
+  const boxW = 500;
+  const textX = 53;
+  const amountInrX = 414;
+  const amountUsdX = 537;
+  const fxColX = 237;
 
   doc.setProperties({
     title: `${settings.pdfTitle} - ${slip.buyer} - ${slip.dueDateIso}`,
@@ -22,123 +33,123 @@ export function buildInvoicePdf(params: {
     subject: settings.pdfSubject,
   });
 
-  let y = drawInvoiceHeaderAndParties({ doc, settings, slip, marginX, contentWidth });
+  let y = drawInvoiceHeaderAndParties({ doc, settings, slip });
 
-  // Contract & Scope
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(11);
+  doc.setFontSize(10.5);
   doc.setTextColor(0, 0, 0);
-  doc.text("Contract", col1X, y);
-  doc.text("Scope", col2X, y);
+  doc.text("Contract", 55, y);
+  doc.text("Scope", 241, y);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
   doc.setTextColor(17, 17, 17);
-  doc.text("Traditional", col1X, y + 15);
-  doc.text(settings.candidate.role, col2X, y + 15);
+  doc.text("Traditional", 55, y + 24);
+  doc.text(settings.candidate.role, 241, y + 24);
 
-  y += 46;
+  y += 54;
 
-  // Line Item Table
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(17, 17, 17);
-  doc.text("ITEM", col1X, y);
-  doc.text("AMOUNT(INR)", col2X, y);
-  doc.text("AMOUNT", pageWidth - marginX, y, { align: "right" });
+  doc.text("ITEM", textX, y);
+  doc.text("AMOUNT(INR)", amountInrX, y, { align: "right" });
+  doc.text("AMOUNT", amountUsdX, y, { align: "right" });
 
-  y += 6;
-  doc.setDrawColor(34, 34, 34);
-  doc.setLineWidth(1.2);
-  doc.line(marginX, y, pageWidth - marginX, y);
-  y += 16;
+  y += 9.5;
+  doc.setDrawColor(164, 164, 164);
+  doc.setLineWidth(0.75);
+  doc.line(boxX, y, boxX + boxW, y);
+  y += 14.5;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.setTextColor(0, 0, 0);
-  doc.text(settings.candidate.role, col1X, y);
+  doc.text(settings.candidate.role, textX, y);
 
   doc.setFont("helvetica", "normal");
   doc.setTextColor(51, 51, 51);
-  doc.text(slip.amountInr, col2X, y);
-  doc.text(slip.amountUsd, pageWidth - marginX, y, { align: "right" });
+  doc.text(resolvePdfInrText(settings, slip), amountInrX, y, { align: "right" });
+  doc.text(slip.amountUsd, amountUsdX, y, { align: "right" });
 
-  y += 34;
+  y += 24;
 
-  // Exchange Rate Section
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8.5);
   doc.setTextColor(17, 17, 17);
-  doc.text("EXCHANGE RATE", col1X, y);
-  y += 6;
-  doc.line(marginX, y, pageWidth - marginX, y);
-  y += 16;
+  doc.text("EXCHANGE RATE", textX, y);
+  y += 10.5;
+  doc.setDrawColor(164, 164, 164);
+  doc.setLineWidth(0.75);
+  doc.line(boxX, y, boxX + boxW, y);
+  y += 14;
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9.5);
-  doc.setTextColor(51, 51, 51);
-  doc.text("USD to INR", col1X, y);
-  doc.text(slip.rateText, col2X, y);
+  doc.setTextColor(85, 85, 85);
+  doc.text("USD to INR", textX, y);
+  doc.text(slip.rateText, fxColX, y);
 
-  y += 46;
+  y += 57.5;
 
-  // Summary Banner
-  const bannerHeight = 62;
-  const leftBannerWidth = contentWidth * 0.58;
-  const rightBannerWidth = contentWidth * 0.42;
+  const bannerHeight = 76;
+  const leftBannerW = 287;
+  const rightBannerW = boxW - leftBannerW;
 
-  doc.setFillColor(237, 237, 237);
-  doc.rect(marginX, y, leftBannerWidth, bannerHeight, "F");
-  doc.setFillColor(181, 181, 181);
-  doc.rect(marginX + leftBannerWidth, y, rightBannerWidth, bannerHeight, "F");
+  doc.setFillColor(230, 230, 230);
+  doc.rect(boxX, y, leftBannerW, bannerHeight, "F");
+  doc.setFillColor(184, 184, 184);
+  doc.rect(boxX + leftBannerW, y, rightBannerW, bannerHeight, "F");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  const leftNumX = 65;
+  const subtotalW = doc.getTextWidth(slip.amountUsd);
+  const plusX = Math.max(170, leftNumX + subtotalW + 16);
+  const taxX = plusX + 20;
+
+  doc.setFontSize(7.5);
+  doc.setTextColor(113, 113, 113);
+  doc.text("SUBTOTAL", leftNumX, y + 24);
+  doc.text("TAX (%)", taxX, y + 24);
+
+  doc.setTextColor(75, 75, 75);
+  doc.text("TOTAL", boxX + boxW - 20, y + 24, { align: "right" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(15);
+  doc.setTextColor(0, 0, 0);
+  doc.text(slip.amountUsd, leftNumX, y + 52);
+  doc.setFontSize(12);
+  doc.text("+", plusX, y + 51);
+  doc.setFontSize(15);
+  doc.text("0.00 USD", taxX, y + 52);
+  doc.text(slip.amountUsd, boxX + boxW - 20, y + 52, { align: "right" });
+
+  y += bannerHeight + 20;
+
+  doc.setFillColor(243, 243, 243);
+  doc.rect(boxX, y, boxW, 28.5, "F");
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.5);
+  doc.setTextColor(0, 0, 0);
+  doc.text("Notes:", 56, y + 15.5);
+
+  y += 48;
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.5);
-  doc.setTextColor(113, 113, 113);
-  doc.text("SUBTOTAL", marginX + 20, y + 18);
-  doc.text("TAX (%)", marginX + 148, y + 18);
-
-  doc.setTextColor(75, 75, 75);
-  doc.text("TOTAL", pageWidth - marginX - 20, y + 18, { align: "right" });
-
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(15);
   doc.setTextColor(0, 0, 0);
-  doc.text(slip.amountUsd, marginX + 20, y + 45);
-  doc.setFontSize(12);
-  doc.text("+", marginX + 128, y + 44);
-  doc.setFontSize(15);
-  doc.text("0.00 USD", marginX + 148, y + 45);
-  doc.text(slip.amountUsd, pageWidth - marginX - 20, y + 45, { align: "right" });
-
-  y += bannerHeight + 18;
-
-  // Notes box
-  doc.setFillColor(242, 242, 242);
-  doc.rect(marginX, y, contentWidth, 24, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(0, 0, 0);
-  doc.text("Notes:", marginX + 12, y + 15);
-
-  y += 42;
-
-  // Contractor Payment Date (always equals dueDate)
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.5);
-  doc.setTextColor(0, 0, 0);
-  doc.text("Contractor payment date:", marginX, y);
+  doc.text("Contractor payment date:", 47, y);
   doc.setFont("helvetica", "normal");
   doc.setTextColor(85, 85, 85);
-  doc.text(slip.dueDate, marginX + 130, y);
+  doc.text(slip.dueDate, 146, y);
 
   drawInvoiceFooterAndDisclaimer({
     doc,
     companyAddress: settings.companyAddress,
-    marginX,
+    startY: y + 84,
     pageWidth,
-    pageHeight,
-    contentWidth,
   });
 
   return doc;

@@ -25,6 +25,8 @@ describe("jsPDF document builders", () => {
     });
     const invoiceText = Buffer.from(invoiceDoc.output("arraybuffer")).toString("latin1");
     expect(invoiceText.startsWith("%PDF-")).toBe(true);
+    expect(invoiceText).toContain("Tax ID:0000004036244");
+    expect(invoiceText).toContain("92,000.00 INR");
 
     // 2. Bank Statement PDFs (encrypted, unencrypted 1-page, and overflow)
     const banks = getAllBanks(db);
