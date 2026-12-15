@@ -33,15 +33,19 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(resetSeed).toEqual({ taxhoaSeeded: true, invoiceSeeded: true, bankSeeded: true });
 
     const allCandidates = getAllCandidates(db);
-    expect(allCandidates).toHaveLength(1);
+    expect(allCandidates).toHaveLength(2);
     const cand = allCandidates[0];
     expect(cand?.firstName).toBe("Kaushlendra");
     expect(cand?.middleName).toBe("Pratap");
     expect(cand?.lastName).toBe("Singh");
     expect(cand?.fullName).toBe("Kaushlendra Pratap Singh");
 
+    const idfcCand = allCandidates[1];
+    expect(idfcCand?.fullName).toBe("Dheeresh Agarwal");
+
     const usage = getCandidatesWithUsage(db);
-    expect(usage[0]?.usage).toEqual({ taxhoa: 1, invoices: 1, banks: 2 });
+    expect(usage[0]?.usage).toEqual({ taxhoa: 1, invoices: 1, banks: 1 });
+    expect(usage[1]?.usage).toEqual({ taxhoa: 0, invoices: 0, banks: 1 });
 
     const banks = getAllBanks(db);
     expect(banks).toHaveLength(2);
@@ -51,7 +55,11 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     const idbi = getBankBySlug("idbi", db);
     expect(idbi?.transactions).toHaveLength(16);
     expect(idbi?.statementHistory).toEqual([]);
-    expect(getBankBySlug("idfc", db)?.transactions).toHaveLength(0);
+    const idfc = getBankBySlug("idfc", db);
+    expect(idfc?.candidateId).toBe(idfcCand?.id);
+    expect(idfc?.customerId).toBe("5226181370");
+    expect(idfc?.ifsc).toBe("IDFB0021373");
+    expect(idfc?.transactions.length).toBeGreaterThanOrEqual(10);
     expect(getBankBySlug("missing", db)).toBeNull();
 
     const invoiceData = getInvoicesData(db);
@@ -80,7 +88,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(seedBankDatabase(db).seeded).toBe(true);
     expect((await seedInvoiceDatabase(db, { fetchFx: false })).seeded).toBe(true);
     expect(seedTaxhoaDatabase(db).seeded).toBe(true);
-    expect(getAllCandidates(db)).toHaveLength(1);
+    expect(getAllCandidates(db)).toHaveLength(2);
 
     sqlite.close();
   });

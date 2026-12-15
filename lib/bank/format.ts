@@ -22,13 +22,59 @@ export function parseBankTxnDate(txnDate: string): Date | null {
   return isValid(parsedSlash) ? parsedSlash : null;
 }
 
-/** Builds a standardized Indian Bank Ontop inward remittance narration line for an invoice. */
-export function buildOntopSalaryDetails(invoiceNo: string): string {
+/** Builds a standardized Ontop inward remittance narration line for an invoice. */
+export function buildOntopSalaryDetails(invoiceNo: string, bankSlug?: string): string {
   const suffix = invoiceNo
     .replace(/[^A-Za-z0-9]/g, "")
     .slice(-6)
     .padStart(6, "0");
+  if (bankSlug === "idfc") {
+    return `NEFT/INWREMIT/G0822330${suffix}/ONTOP HOLDINGS INC/TRANGLO`;
+  }
   return `INWREMIT-G0822330${suffix}-\nONTOP HOLDINGS INC-\nTRANGLO`;
+}
+
+/** Converts `"05 Nov 2026"` into IDFC statement `"05-Nov-2026"` format. */
+export function formatIdfcTxnDate(txnDate: string): string {
+  const parsed = parseBankTxnDate(txnDate);
+  if (parsed) {
+    return format(parsed, "dd-MMM-yyyy");
+  }
+  return txnDate.trim().replace(/\s+/g, "-");
+}
+
+/** Formats amounts for IDFC tables without currency prefix (e.g. `2,80,000.00`). */
+export function formatIdfcAmount(amount: number): string {
+  return Number(amount).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+/** Derives `YYYY-MM-DD TO YYYY-MM-DD` statement period from ledger transaction dates. */
+export function deriveStatementPeriod(
+  transactions: ReadonlyArray<{ txnDate: string }>,
+  today: Date = new Date(),
+): string {
+  const dates = transactions
+    .map((t) => parseBankTxnDate(t.txnDate))
+    .filter((d): d is Date => d !== null)
+    .sort((a, b) => a.getTime() - b.getTime());
+
+  if (dates.length === 0) {
+    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    return `${format(start, "yyyy-MM-dd")} TO ${format(today, "yyyy-MM-dd")}`;
+  }
+
+  const earliest = dates[0]!;
+  const latest = dates[dates.length - 1]!;
+  const periodStart = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
+
+  const sameMonthAsToday =
+    latest.getFullYear() === today.getFullYear() && latest.getMonth() === today.getMonth();
+  const periodEnd = sameMonthAsToday && today > latest ? today : latest;
+
+  return `${format(periodStart, "yyyy-MM-dd")} TO ${format(periodEnd, "yyyy-MM-dd")}`;
 }
 
 export function formatInrCurrency(amount: number, currency = "INR"): string {

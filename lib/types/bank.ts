@@ -34,8 +34,18 @@ export interface BankDTO {
   footerLabel: string;
   accountType: string;
   accountNumber: string;
+  customerId: string;
+  communicationAddress: string;
+  emailMasked: string;
+  phoneMasked: string;
+  ckycMasked: string;
+  nomination: string;
   branch: string;
+  branchAddress: string;
   ifsc: string;
+  micr: string;
+  accountOpeningDate: string;
+  accountStatus: string;
   currency: string;
   openingBalance: number;
   page1ItemCount: number;

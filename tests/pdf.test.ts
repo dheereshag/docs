@@ -48,11 +48,17 @@ describe("jsPDF document builders", () => {
     const idfc = banks.find((b) => b.slug === "idfc");
     expect(idfc).toBeDefined();
     if (idfc) {
-      const idfcDoc = buildBankStatementPdf({ bank: idfc, assets: {} });
+      const idfcAssets = loadNodeAssets([idfc.logoPath]);
+      const idfcDoc = buildBankStatementPdf({ bank: idfc, assets: idfcAssets });
       const idfcText = Buffer.from(idfcDoc.output("arraybuffer")).toString("latin1");
       expect(idfcText.startsWith("%PDF-")).toBe(true);
       expect(idfcText).not.toContain("/Encrypt");
-      expect(idfcDoc.getNumberOfPages()).toBe(1);
+      expect(idfcDoc.getNumberOfPages()).toBeGreaterThanOrEqual(3);
+      expect(idfcText).toContain("5226181370");
+      expect(idfcText).toContain("IDFB0021373");
+      expect(idfcText).toContain("DHEERESH AGARWAL");
+      expect(idfcText).toContain("COMMONLY USED ABBREVIATIONS");
+      expect(idfcText).toContain("End of the statement");
     }
 
     // 3. TaxHoa PDFs with embedded Inter TrueType fonts

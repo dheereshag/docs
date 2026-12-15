@@ -3,11 +3,15 @@ import { parse, differenceInCalendarDays } from "date-fns";
 import {
   buildOntopSalaryDetails,
   computeBankLedger,
+  deriveStatementPeriod,
+  formatIdfcAmount,
+  formatIdfcTxnDate,
   formatInrCurrency,
   formatStatementTimestamp,
   parseBankTxnDate,
   toBankTxnDateFromPaymentDate,
 } from "@/lib/bank/format";
+import { generateRandomBankTransactions } from "@/lib/bank/random-transactions";
 import {
   collapseMultilineWhitespace,
   collapseWhitespace,
@@ -102,6 +106,28 @@ describe("module format and ledger helpers", () => {
     expect(toBankTxnDateFromPaymentDate("03/12/2026")).toBe("03 Dec 2026");
     expect(parseBankTxnDate("03 Dec 2026")?.getMonth()).toBe(11);
     expect(buildOntopSalaryDetails("ONTOP1074823")).toContain("ONTOP HOLDINGS INC-");
+    expect(buildOntopSalaryDetails("ONTOP1159327", "idfc")).toContain(
+      "NEFT/INWREMIT/G0822330159327/ONTOP HOLDINGS INC/TRANGLO",
+    );
+    expect(formatIdfcTxnDate("05 Nov 2026")).toBe("05-Nov-2026");
+    expect(formatIdfcAmount(280000)).toBe("2,80,000.00");
+    expect(
+      deriveStatementPeriod(
+        [{ txnDate: "05 Nov 2026" }, { txnDate: "15 Dec 2026" }],
+        new Date(2026, 11, 15),
+      ),
+    ).toBe("2026-11-01 TO 2026-12-15");
+
+    const randomTxns = generateRandomBankTransactions({
+      bankSlug: "idfc",
+      openingBalance: 42822,
+      invoiceDates: ["05/11/2026", "05/12/2026"],
+      existingSalaryTxns: [{ txnDate: "03 Nov 2026", credit: 280000 }],
+      seed: "unit-idfc",
+      today: new Date(2026, 11, 15),
+    });
+    expect(randomTxns.length).toBeGreaterThanOrEqual(8);
+    expect(randomTxns.every((t) => t.details.startsWith("UPI/"))).toBe(true);
 
     const ledger = computeBankLedger(1000, [
       {

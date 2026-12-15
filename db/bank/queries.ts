@@ -8,6 +8,7 @@ import {
   parseBankTxnDate,
   toBankTxnDateFromPaymentDate,
 } from "@/lib/bank/format";
+import { generateRandomBankTransactions } from "@/lib/bank/random-transactions";
 import type { BankDTO, BankStatementHistoryDTO } from "@/lib/types/bank";
 
 export function getAllBanks(db: StudioDbClient = getStudioDb()): BankDTO[] {
@@ -150,7 +151,7 @@ export function syncCandidateInvoiceSalariesToBank(
             invoiceId: inv.id,
             sortOrder: existingTxns.length + insertedCount + 1,
             txnDate: targetTxnDate,
-            details: buildOntopSalaryDetails(inv.invoiceNo),
+            details: buildOntopSalaryDetails(inv.invoiceNo, bank.slug),
             debit: 0,
             credit: inv.amountInr,
           })
@@ -205,4 +206,102 @@ export function recordBankStatementHistory(
 ): BankStatementHistoryDTO {
   const [inserted] = db.insert(bankStatementHistory).values(params).returning().all();
   return inserted;
+}
+
+/**
+ * Replaces non-salary transactions for a bank with freshly generated random UPI
+ * debits/credits across the candidate's active statement months while preserving
+ * all synced/Ontop salary credit transactions.
+ */
+export function replaceRandomBankTransactions(
+  bankId: number,
+  db: StudioDbClient = getStudioDb(),
+  options: { seed?: number | string | null } = {},
+): { removedCount: number; insertedCount: number } {
+  syncCandidateInvoiceSalariesToBank(bankId, db);
+
+  return db.transaction((tx) => {
+    const [bank] = tx.select().from(banks).where(eq(banks.id, bankId)).limit(1).all();
+    if (!bank) {
+      throw new Error("Bank profile not found.");
+    }
+
+    const candidateInvoices = tx
+      .select()
+      .from(invoices)
+      .where(eq(invoices.candidateId, bank.candidateId))
+      .orderBy(asc(invoices.dueDateIso), asc(invoices.id))
+      .all();
+
+    const currentTxns = tx
+      .select()
+      .from(bankTransactions)
+      .where(eq(bankTransactions.bankId, bankId))
+      .orderBy(asc(bankTransactions.sortOrder), asc(bankTransactions.id))
+      .all();
+
+    const isSalaryTxn = (txn: (typeof currentTxns)[number]): boolean =>
+      txn.invoiceId !== null || (txn.credit > 0 && /ontop|inwremit/i.test(txn.details));
+
+    const salaryTxns = currentTxns.filter(isSalaryTxn);
+    const nonSalaryIds = currentTxns.filter((t) => !isSalaryTxn(t)).map((t) => t.id);
+
+    for (const txnId of nonSalaryIds) {
+      tx.delete(bankTransactions).where(eq(bankTransactions.id, txnId)).run();
+    }
+
+    const generated = generateRandomBankTransactions({
+      bankSlug: bank.slug,
+      openingBalance: bank.openingBalance,
+      invoiceDates: candidateInvoices.map((inv) => inv.paymentDate),
+      existingSalaryTxns: salaryTxns.map((s) => ({ txnDate: s.txnDate, credit: s.credit })),
+      seed: options.seed ?? null,
+    });
+
+    if (generated.length > 0) {
+      tx.insert(bankTransactions)
+        .values(
+          generated.map((item, idx) => ({
+            bankId,
+            invoiceId: null,
+            sortOrder: salaryTxns.length + idx + 1,
+            txnDate: item.txnDate,
+            details: item.details,
+            debit: item.debit,
+            credit: item.credit,
+          })),
+        )
+        .run();
+    }
+
+    const allTxns = tx
+      .select()
+      .from(bankTransactions)
+      .where(eq(bankTransactions.bankId, bankId))
+      .orderBy(asc(bankTransactions.sortOrder), asc(bankTransactions.id))
+      .all();
+
+    const sorted = [...allTxns].sort((a, b) => {
+      const aTime = parseBankTxnDate(a.txnDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      const bTime = parseBankTxnDate(b.txnDate)?.getTime() ?? Number.MAX_SAFE_INTEGER;
+      if (aTime !== bTime) return aTime - bTime;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return a.id - b.id;
+    });
+
+    sorted.forEach((txn, idx) => {
+      const nextOrder = idx + 1;
+      if (txn.sortOrder !== nextOrder) {
+        tx.update(bankTransactions)
+          .set({ sortOrder: nextOrder })
+          .where(eq(bankTransactions.id, txn.id))
+          .run();
+      }
+    });
+
+    return {
+      removedCount: nonSalaryIds.length,
+      insertedCount: generated.length,
+    };
+  });
 }

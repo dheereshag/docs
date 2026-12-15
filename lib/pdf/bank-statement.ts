@@ -2,6 +2,7 @@ import { jsPDF } from "jspdf";
 import { computeBankLedger, formatInrCurrency } from "@/lib/bank/format";
 import { formatCandidateMultilineAddress } from "@/lib/candidates/format";
 import type { BankDTO } from "@/lib/types/bank";
+import { buildIdfcBankStatementPdf } from "./idfc-statement";
 import type { PdfAssetMap } from "./types";
 
 interface TableColumnSpec {
@@ -73,6 +74,9 @@ function drawActivityTableHeader(
 }
 
 export function buildBankStatementPdf(params: { bank: BankDTO; assets: PdfAssetMap }): jsPDF {
+  if (params.bank.slug === "idfc") {
+    return buildIdfcBankStatementPdf(params);
+  }
   const { bank, assets } = params;
   const ledger = computeBankLedger(bank.openingBalance, bank.transactions);
 

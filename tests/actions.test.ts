@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({
 import {
   deleteBankAction,
   deleteBankTransactionAction,
+  generateRandomBankTransactionsAction,
   prepareBankStatementExportAction,
   recordBankStatementHistoryAction,
   syncBankSalaryAction,
@@ -294,6 +295,27 @@ describe("Server Actions end-to-end against unified SQLite DB", () => {
       expect(bankWithHistory?.statementHistory[0]?.fileName).toBe(
         "AccountStatement_12-12-2026 10_00_00.pdf",
       );
+    }
+
+    const idfc = getBankBySlug("idfc");
+    expect(idfc).not.toBeNull();
+    if (idfc) {
+      const salaryBefore = idfc.transactions.filter((t) =>
+        /ontop|inwremit/i.test(t.details),
+      ).length;
+      expect(salaryBefore).toBe(2);
+
+      const rnd = await generateRandomBankTransactionsAction(idfc.id, "idfc");
+      expect(rnd.ok).toBe(true);
+      if (rnd.ok) {
+        expect(rnd.insertedCount).toBeGreaterThan(0);
+      }
+
+      const idfcAfter = getBankBySlug("idfc");
+      const salaryAfter = idfcAfter?.transactions.filter((t) =>
+        /ontop|inwremit/i.test(t.details),
+      ).length;
+      expect(salaryAfter).toBe(salaryBefore);
     }
 
     fetchSpy.mockRestore();

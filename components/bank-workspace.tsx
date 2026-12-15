@@ -13,11 +13,13 @@ import {
   PlusSignIcon,
   RefreshIcon,
   RotateLeft01Icon,
+  ShuffleIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   deleteBankAction,
   deleteBankTransactionAction,
+  generateRandomBankTransactionsAction,
   prepareBankStatementExportAction,
   recordBankStatementHistoryAction,
   syncBankSalaryAction,
@@ -68,8 +70,18 @@ function toBankDefaults(bank: BankDTO): BankFormValues {
     footerLabel: bank.footerLabel,
     accountType: bank.accountType,
     accountNumber: bank.accountNumber,
+    customerId: bank.customerId,
+    communicationAddress: bank.communicationAddress,
+    emailMasked: bank.emailMasked,
+    phoneMasked: bank.phoneMasked,
+    ckycMasked: bank.ckycMasked,
+    nomination: bank.nomination,
     branch: bank.branch,
+    branchAddress: bank.branchAddress,
     ifsc: bank.ifsc,
+    micr: bank.micr,
+    accountOpeningDate: bank.accountOpeningDate,
+    accountStatus: bank.accountStatus,
     currency: bank.currency,
     openingBalance: bank.openingBalance,
     page1ItemCount: bank.page1ItemCount,
@@ -115,7 +127,9 @@ export function BankWorkspace({
 
   const [confirmDeleteBank, setConfirmDeleteBank] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [activeAction, setActiveAction] = useState<"bank" | "delete" | "txn" | "sync" | null>(null);
+  const [activeAction, setActiveAction] = useState<
+    "bank" | "delete" | "txn" | "sync" | "random" | null
+  >(null);
   const { errorMsg, statusMsg, setErrorMsg, setStatusMsg, clearMessages, run } = useAsyncAction();
 
   const bankForm = useForm<BankFormValues>({
@@ -230,6 +244,17 @@ export function BankWorkspace({
     setActiveAction(null);
   }
 
+  async function handleGenerateRandomTxns(): Promise<void> {
+    clearMessages();
+    setActiveAction("random");
+    await run(() => generateRandomBankTransactionsAction(bank.id, bank.slug), {
+      fallbackError: "Failed to generate random transactions.",
+      successMessage: (res) =>
+        `Generated ${res.insertedCount} random UPI transactions (salary credits preserved).`,
+    });
+    setActiveAction(null);
+  }
+
   async function handleDownloadPdf(): Promise<void> {
     setDownloading(true);
     setErrorMsg(null);
@@ -319,7 +344,7 @@ export function BankWorkspace({
             type="button"
             variant="outline"
             onClick={handleSyncSalary}
-            disabled={activeAction === "sync" || downloading}
+            disabled={activeAction === "sync" || activeAction === "random" || downloading}
           >
             {activeAction === "sync" ? (
               <Spinner data-icon="inline-start" />
@@ -327,6 +352,19 @@ export function BankWorkspace({
               <HugeiconsIcon icon={RefreshIcon} data-icon="inline-start" />
             )}
             <span>{activeAction === "sync" ? "Syncing Salary..." : "Sync Salary"}</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={handleGenerateRandomTxns}
+            disabled={activeAction === "random" || activeAction === "sync" || downloading}
+          >
+            {activeAction === "random" ? (
+              <Spinner data-icon="inline-start" />
+            ) : (
+              <HugeiconsIcon icon={ShuffleIcon} data-icon="inline-start" />
+            )}
+            <span>{activeAction === "random" ? "Generating..." : "Random Txns"}</span>
           </Button>
           <Button
             type="button"
@@ -433,6 +471,79 @@ export function BankWorkspace({
                     id="b-pwd"
                     label="PDF Password"
                     placeholder="Optional password"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="customerId"
+                    id="b-cid"
+                    label="Customer ID"
+                    placeholder="5226181370"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="micr"
+                    id="b-micr"
+                    label="MICR"
+                    placeholder="160751009"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="accountOpeningDate"
+                    id="b-open-date"
+                    label="Account Opening Date"
+                    placeholder="2026-07-18"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="accountStatus"
+                    id="b-status"
+                    label="Account Status"
+                    placeholder="ACTIVE"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="nomination"
+                    id="b-nom"
+                    label="Nomination"
+                    placeholder="Not Registered"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="emailMasked"
+                    id="b-email"
+                    label="Masked Email"
+                    placeholder="d********g@gmail.com"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="phoneMasked"
+                    id="b-phone"
+                    label="Masked Phone"
+                    placeholder="********5528"
+                  />
+                  <RhfTextField
+                    control={bankForm.control}
+                    name="ckycMasked"
+                    id="b-ckyc"
+                    label="Masked CKYC"
+                    placeholder="***********6482"
+                  />
+                </FieldGroup>
+
+                <FieldGroup className="grid gap-3">
+                  <RhfTextareaField
+                    control={bankForm.control}
+                    name="branchAddress"
+                    id="b-branch-addr"
+                    label="Branch Address"
+                    placeholder="Branch street, city, pin"
+                  />
+                  <RhfTextareaField
+                    control={bankForm.control}
+                    name="communicationAddress"
+                    id="b-comm-addr"
+                    label="Communication Address Override"
+                    placeholder="Leave blank to use candidate profile address"
                   />
                 </FieldGroup>
 

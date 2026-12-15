@@ -6,6 +6,7 @@ import { getStudioDb } from "@/db";
 import {
   getBankBySlug,
   recordBankStatementHistory,
+  replaceRandomBankTransactions,
   syncCandidateInvoiceSalariesToBank,
   type SalarySyncResult,
 } from "@/db/bank/queries";
@@ -30,6 +31,9 @@ export type PrepareBankExportResult =
   | { ok: false; error: string };
 export type RecordStatementHistoryResult =
   | { ok: true; entry: BankStatementHistoryDTO }
+  | { ok: false; error: string };
+export type RandomTxnsActionResult =
+  | { ok: true; removedCount: number; insertedCount: number }
   | { ok: false; error: string };
 
 export async function upsertBankAction(input: unknown): Promise<BankActionResult> {
@@ -214,6 +218,26 @@ export async function recordBankStatementHistoryAction(
     return {
       ok: false,
       error: extractSqliteErrorInfo(err).message || "Failed to record statement history.",
+    };
+  }
+}
+
+export async function generateRandomBankTransactionsAction(
+  bankId: number,
+  bankSlug: string,
+): Promise<RandomTxnsActionResult> {
+  if (!Number.isInteger(bankId) || bankId <= 0) {
+    return { ok: false, error: "Invalid bank id." };
+  }
+  try {
+    const res = replaceRandomBankTransactions(bankId);
+    revalidatePath(`/banks/${bankSlug}`);
+    revalidatePath("/banks");
+    return { ok: true, ...res };
+  } catch (err) {
+    return {
+      ok: false,
+      error: extractSqliteErrorInfo(err).message || "Failed to generate random transactions.",
     };
   }
 }

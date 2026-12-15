@@ -2,7 +2,7 @@ import { getStudioDb, type StudioDbClient } from "./index";
 import { seedBankDatabase } from "./bank/seed";
 import { bankStatementHistory, bankTransactions, banks } from "./bank/schema";
 import { candidates } from "./candidates/schema";
-import { ensureDefaultCandidate } from "./candidates/seed";
+import { ensureDefaultCandidate, ensureSecondaryIdfcCandidate } from "./candidates/seed";
 import { insertInvoiceSeedRows, prepareInvoiceSeedRates } from "./invoice/seed";
 import { invoiceSettings, invoices } from "./invoice/schema";
 import { seedTaxhoaDatabase } from "./taxhoa/seed";
@@ -54,6 +54,7 @@ export async function seedStudioDatabase(
     }
 
     const candidate = ensureDefaultCandidate(tx);
+    const idfcCandidate = ensureSecondaryIdfcCandidate(tx);
     const { seeded: taxhoaSeeded } = seedTaxhoaDatabase(tx, {
       reset: false,
       candidateId: candidate.id,
@@ -67,6 +68,7 @@ export async function seedStudioDatabase(
     const { seeded: bankSeeded } = seedBankDatabase(tx, {
       reset: false,
       candidateId: candidate.id,
+      idfcCandidateId: idfcCandidate.id,
     });
 
     return { taxhoaSeeded, invoiceSeeded, bankSeeded };
