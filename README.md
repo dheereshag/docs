@@ -5,7 +5,7 @@ A Next.js `16.5.0` App Router document management and native `jsPDF` generation 
 ## Architecture
 
 - **Unified SQLite Database (`db/`, `drizzle.config.ts`)**:
-  - Single SQLite database at `data/studio.db` (`PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`, `synchronous = NORMAL`) with a normalized `candidates` table (`first_name`, `middle_name`, `last_name`, `role`, `address_line_1`, `city`, `state`, `pin_code`, `tax_id` unique index, `monthly_compensation_inr`). `fullName` is derived dynamically from `firstName`, `middleName`, and `lastName`.
+  - Single SQLite database at `data/studio.db` (`PRAGMA foreign_keys = ON`, `journal_mode = WAL`, `busy_timeout = 5000`, `synchronous = NORMAL`) with a normalized `candidates` table (`first_name`, `middle_name`, `last_name`, `role`, `address_line_1`, `address_line_2`, `city`, `state`, `pin_code`, `tax_id` unique index, `monthly_compensation_inr`). `fullName` is derived dynamically from `firstName`, `middleName`, and `lastName`.
   - **Foreign Keys (`candidate_id`)**: `taxhoa_settings`, `invoice_settings`, `invoices`, `banks`, and `bank_statement_history` all reference `candidates.id` (`ON DELETE RESTRICT`), eliminating duplicated person/address/compensation records across modules.
   - **TaxHoa (`db/taxhoa/`)**: `taxhoa_settings` stores `candidate_id`, `offer_date`, `joining_date`, `relieving_date`, and `issue_date`. `offerDeadline` is automatically derived as `offerDate + 3 days`, and chronological ordering (`offerDate <= joiningDate <= relievingDate <= issueDate`) is enforced via Zod 4 `.check()` and calendar constraints. Fixed company, signatory, letterhead, working hours, benefits, and employment terms live in `lib/taxhoa/constants.ts` (`TAXHOA_FIXED`).
   - **Invoices (`db/invoice/`)**: `invoice_settings` stores `candidate_id`, `slip_count`, and the anchor due date (`last_month_year`, `last_month_month`, `last_month_day`, defaulting to the 5th of the current month or the 5th of the previous month before the 5th via `getDefaultAnchorDate()`). `invoices` persists per-candidate history (`candidate_id`, `due_date_iso` unique index, `amount_inr`, `amount_usd`, `exchange_rate`) using `dueDate` directly as the contractor payment date (for both invoice PDFs and bank salary sync). Fixed buyer details (`Amoeba Global FZ LLC`), invoice prefix (`ONTOP`), step range (`35,000–48,000`), company footer, and PDF metadata live in `lib/invoice/constants.ts` (`INVOICE_FIXED`). Historical USD→INR FX rates are fetched via a chained, keyless API pipeline (`api.frankfurter.dev` ECB primary → `@fawazahmed0/currency-api` jsDelivr CDN → Cloudflare Pages mirror) using `Sync FX Rates`.
@@ -43,6 +43,7 @@ pnpm run db:push
 Optional seed flags:
 
 - `pnpm run db:seed -- --reset` — reset and re-seed `data/studio.db`
+- `pnpm run db:seed -- --reset-transactions --offline` — reset only `bank_transactions` and `bank_statement_history` while preserving candidates, bank metadata, invoices, and TaxHoa records
 - `pnpm run db:seed -- --reset --offline` — reset and re-seed `data/studio.db` using the offline seed FX rate without calling external FX APIs
 
 Drizzle Studio:

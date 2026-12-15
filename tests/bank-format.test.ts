@@ -12,6 +12,7 @@ import {
   resolveStatementPeriodRange,
   toBankTxnDateFromInvoiceDate,
 } from "@/lib/bank/format";
+import { IDFC_CREDIT_TEMPLATES, IDFC_DEBIT_TEMPLATES } from "@/lib/bank/random-templates";
 import { generateRandomBankTransactions } from "@/lib/bank/random-transactions";
 
 describe("bank ledger, IDFC formatters, and period filtering", () => {
@@ -125,7 +126,12 @@ describe("bank ledger, IDFC formatters, and period filtering", () => {
 
     expect(randomTxns.length).toBeGreaterThanOrEqual(4);
     expect(randomTxns.every((t) => t.details.startsWith("UPI/"))).toBe(true);
+    expect(randomTxns.every((t) => !/\s+\//.test(t.details))).toBe(true);
     // November already had a non-salary transaction, so only December receives generated rows
     expect(randomTxns.every((t) => t.txnDate.endsWith("Dec 2026"))).toBe(true);
+
+    for (const tpl of [...IDFC_DEBIT_TEMPLATES, ...IDFC_CREDIT_TEMPLATES]) {
+      expect(/\s+\//.test(tpl.party)).toBe(false);
+    }
   });
 });

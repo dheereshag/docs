@@ -70,6 +70,13 @@ export function CandidateFormFields({
           required
           containerClassName="sm:col-span-2"
         />
+        <RhfTextField
+          control={control}
+          name="addressLine2"
+          id="cand-addr2"
+          label="Address Line 2"
+          containerClassName="sm:col-span-2"
+        />
         <RhfTextField control={control} name="city" id="cand-city" label="City" required />
         <RhfTextField control={control} name="state" id="cand-state" label="State" required />
         <RhfTextField control={control} name="pinCode" id="cand-pin" label="PIN Code" required />

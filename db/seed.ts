@@ -1,5 +1,5 @@
 import { getStudioDb, type StudioDbClient } from "./index";
-import { seedBankDatabase } from "./bank/seed";
+import { resetBankTransactionsOnly, seedBankDatabase } from "./bank/seed";
 import { bankStatementHistory, bankTransactions, banks } from "./bank/schema";
 import { candidates } from "./candidates/schema";
 import { ensureDefaultCandidate, ensureSecondaryIdfcCandidate } from "./candidates/seed";
@@ -12,13 +12,14 @@ import { generateInvoiceSlipsDraft, getDefaultAnchorDate } from "@/lib/invoice/f
 
 export async function seedStudioDatabase(
   db: StudioDbClient = getStudioDb(),
-  options: { reset?: boolean; fetchFx?: boolean } = {},
+  options: { reset?: boolean; resetTransactions?: boolean; fetchFx?: boolean } = {},
 ): Promise<{
   taxhoaSeeded: boolean;
   invoiceSeeded: boolean;
   bankSeeded: boolean;
+  transactionsReset?: boolean;
 }> {
-  const { reset = false, fetchFx = true } = options;
+  const { reset = false, resetTransactions = false, fetchFx = true } = options;
 
   const existingInvoices = db.select().from(invoiceSettings).limit(1).all();
   let prefetchedDrafts: ReturnType<typeof generateInvoiceSlipsDraft> | undefined;
@@ -71,6 +72,11 @@ export async function seedStudioDatabase(
       idfcCandidateId: idfcCandidate.id,
     });
 
+    if (resetTransactions && !reset && !bankSeeded) {
+      resetBankTransactionsOnly(tx);
+      return { taxhoaSeeded, invoiceSeeded, bankSeeded, transactionsReset: true };
+    }
+
     return { taxhoaSeeded, invoiceSeeded, bankSeeded };
   });
 }
@@ -82,11 +88,12 @@ const isDirectExecution =
 
 if (isDirectExecution) {
   const reset = process.argv.includes("--reset");
+  const resetTransactions = process.argv.includes("--reset-transactions");
   const skipFx = process.argv.includes("--offline");
-  seedStudioDatabase(getStudioDb(), { reset, fetchFx: !skipFx })
+  seedStudioDatabase(getStudioDb(), { reset, resetTransactions, fetchFx: !skipFx })
     .then((res) => {
       console.log(
-        `Studio DB ready at data/studio.db (taxhoa=${res.taxhoaSeeded}, invoice=${res.invoiceSeeded}, bank=${res.bankSeeded}).`,
+        `Studio DB ready at data/studio.db (taxhoa=${res.taxhoaSeeded}, invoice=${res.invoiceSeeded}, bank=${res.bankSeeded}${res.transactionsReset ? ", transactionsReset=true" : ""}).`,
       );
       process.exit(0);
     })

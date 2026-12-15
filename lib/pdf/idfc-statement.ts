@@ -12,8 +12,8 @@ import {
   buildIdfcColumns,
   drawIdfcLedgerHeader,
   drawIdfcOpeningBalanceRow,
+  measureIdfcTransactionRow,
   renderIdfcTransactionRows,
-  wrapIdfcParticulars,
 } from "./idfc/ledger-table";
 import type { BankDTO, StatementPeriodRange } from "@/lib/types/bank";
 import type { PdfAssetMap } from "./types";
@@ -54,7 +54,8 @@ export function buildIdfcBankStatementPdf(params: {
   const pageWidth = dryDoc.internal.pageSize.getWidth();
   const pageHeight = dryDoc.internal.pageSize.getHeight();
   const marginX = 20;
-  const contentWidth = pageWidth - marginX * 2;
+  const contentWidth = 552;
+  const metaStartY = 136.8;
   const cols = buildIdfcColumns(marginX, contentWidth);
 
   const dryBannerEnd = drawIdfcTopBanner({
@@ -68,7 +69,7 @@ export function buildIdfcBankStatementPdf(params: {
   const dryMetaEnd = drawIdfcCustomerMetadataGrid({
     doc: dryDoc,
     bank,
-    startY: 136,
+    startY: metaStartY,
     marginX,
     contentWidth,
   });
@@ -80,14 +81,8 @@ export function buildIdfcBankStatementPdf(params: {
     contStartY: dryBannerEnd + 40 + 20 + 25,
     page1BottomLimit: pageHeight - 42,
     contBottomLimit: pageHeight - 42,
-    measureRowHeight: (details) => {
-      dryDoc.setFont("helvetica", "normal");
-      dryDoc.setFontSize(8);
-      return Math.max(
-        25,
-        wrapIdfcParticulars(dryDoc, details, cols[2]!.width - 6).length * 9.8 + 8,
-      );
-    },
+    measureRowHeight: (details) =>
+      measureIdfcTransactionRow(dryDoc, details, cols[2]!.width).rowHeight,
   });
 
   const totalPages = 1 + extraTxnPages.length + 1;
@@ -97,7 +92,7 @@ export function buildIdfcBankStatementPdf(params: {
   let y1 = drawIdfcCustomerMetadataGrid({
     doc: cleanDoc,
     bank,
-    startY: 136,
+    startY: metaStartY,
     marginX,
     contentWidth,
   });
@@ -172,7 +167,7 @@ export function buildIdfcBankStatementPdf(params: {
   });
 
   cleanDoc.addPage();
-  drawIdfcFinalInfoPage({ doc: cleanDoc, marginX: 31, contentWidth: pageWidth - 51 });
+  drawIdfcFinalInfoPage({ doc: cleanDoc, marginX: 30, contentWidth: pageWidth - 50 });
   drawIdfcPageFooter({
     doc: cleanDoc,
     footerLabel: bank.footerLabel,

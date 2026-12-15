@@ -6,6 +6,7 @@ export const STUDIO_SCHEMA_SQL = `
     last_name TEXT NOT NULL DEFAULT '',
     role TEXT NOT NULL,
     address_line_1 TEXT NOT NULL,
+    address_line_2 TEXT NOT NULL DEFAULT '',
     city TEXT NOT NULL,
     state TEXT NOT NULL,
     pin_code TEXT NOT NULL,

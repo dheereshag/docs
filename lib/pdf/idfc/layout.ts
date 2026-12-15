@@ -16,15 +16,14 @@ export function drawIdfcPageFooter(params: {
   pageHeight: number;
   marginX: number;
 }): void {
-  const { doc, footerLabel, pageNumber, totalPages, pageWidth, pageHeight, marginX } = params;
+  const { doc, footerLabel, pageNumber, totalPages, pageWidth, pageHeight } = params;
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(7.5);
+  doc.setFontSize(8);
   doc.setTextColor(0, 0, 0);
-  doc.text(footerLabel || IDFC_DEFAULT_REGISTERED_OFFICE, pageWidth / 2, pageHeight - 29, {
+  doc.text(footerLabel || IDFC_DEFAULT_REGISTERED_OFFICE, pageWidth / 2, pageHeight - 30, {
     align: "center",
   });
-  doc.setFontSize(8);
-  doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - marginX - 18, pageHeight - 9.5, {
+  doc.text(`Page ${pageNumber} of ${totalPages}`, pageWidth - 50, pageHeight - 10, {
     align: "right",
   });
 }
@@ -37,8 +36,7 @@ export function drawIdfcTopBanner(params: {
   pageWidth: number;
   marginX: number;
 }): number {
-  const { doc, bank, assets, statementPeriod, pageWidth, marginX } = params;
-  const contentWidth = pageWidth - marginX * 2;
+  const { doc, bank, assets, statementPeriod, marginX } = params;
   const topY = 42;
 
   doc.setFont("helvetica", "bold");
@@ -48,26 +46,26 @@ export function drawIdfcTopBanner(params: {
 
   const logo = bank.logoPath ? assets[bank.logoPath] : undefined;
   if (logo) {
-    const logoW = 92;
+    const logoW = 102.5;
     const logoH = logoW * (logo.height / logo.width);
-    doc.addImage(logo.dataUrl, logo.format, marginX + contentWidth * 0.73, 35, logoW, logoH);
+    doc.addImage(logo.dataUrl, logo.format, 420, 38, logoW, logoH);
   }
 
   const metaRows: Array<[string, string, number]> = [
-    ["CUSTOMER ID", bank.customerId || "-", 58],
-    ["ACCOUNT NO", bank.accountNumber, 73],
-    ["STATEMENT PERIOD", statementPeriod, 90],
+    ["CUSTOMER ID", bank.customerId || "-", 62],
+    ["ACCOUNT NO", bank.accountNumber, 77],
+    ["STATEMENT PERIOD", statementPeriod, 92],
   ];
 
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
+  doc.setFontSize(10);
   for (const [label, value, rowY] of metaRows) {
     doc.text(label, marginX, rowY);
-    doc.text(":", marginX + 112, rowY);
-    doc.text(value, marginX + 130, rowY);
+    doc.text(":", 130, rowY);
+    doc.text(value, 150, rowY);
   }
 
-  return 106.6;
+  return 106.7;
 }
 
 export function drawIdfcCustomerMetadataGrid(params: {
@@ -79,12 +77,13 @@ export function drawIdfcCustomerMetadataGrid(params: {
 }): number {
   const { doc, bank, startY, marginX, contentWidth } = params;
   const leftColX = marginX;
-  const rightColX = marginX + contentWidth * 0.5;
-  const leftLabelW = 110;
-  const rightLabelW = 136;
+  const leftColonX = 130;
+  const leftValX = 150;
+  const rightColX = 320;
 
   const commAddress =
-    bank.communicationAddress?.trim() || formatCandidateMultilineAddress(bank.candidate);
+    bank.communicationAddress?.trim() ||
+    formatCandidateMultilineAddress(bank.candidate, { includeCity: false });
   const leftItems: Array<[string, string, boolean]> = [
     ["CUSTOMER NAME", `Mr. ${bank.candidate.fullName.toUpperCase()}`, true],
     ["COMMUNICATION\nADDRESS", commAddress, false],
@@ -94,37 +93,78 @@ export function drawIdfcCustomerMetadataGrid(params: {
     ["NOMINATION", bank.nomination || "Not Registered", false],
   ];
 
-  const rightItems: Array<[string, string, boolean]> = [
-    ["ACCOUNT BRANCH", bank.branch, false],
-    ["BRANCH ADDRESS", bank.branchAddress || "-", false],
-    ["IFSC", bank.ifsc, false],
-    ["MICR", bank.micr || "-", false],
-    ["ACCOUNT OPENING DATE", bank.accountOpeningDate || "-", false],
-    ["ACCOUNT STATUS", bank.accountStatus || "ACTIVE", false],
-    ["ACCOUNT TYPE", bank.accountType, false],
-    ["CURRENCY", bank.currency, false],
+  const rightItems: Array<{
+    label: string;
+    value: string;
+    colonX: number;
+    valueX: number;
+    maxW: number;
+    lineStep: number;
+  }> = [
+    {
+      label: "ACCOUNT BRANCH",
+      value: bank.branch,
+      colonX: 420,
+      valueX: 430,
+      maxW: marginX + contentWidth - 430,
+      lineStep: 20,
+    },
+    {
+      label: "BRANCH ADDRESS",
+      value: bank.branchAddress || "-",
+      colonX: 420,
+      valueX: 430,
+      maxW: marginX + contentWidth - 430,
+      lineStep: 20,
+    },
+    { label: "IFSC", value: bank.ifsc, colonX: 460, valueX: 480, maxW: 92, lineStep: 20 },
+    { label: "MICR", value: bank.micr || "-", colonX: 460, valueX: 480, maxW: 92, lineStep: 20 },
+    {
+      label: "ACCOUNT OPENING DATE",
+      value: bank.accountOpeningDate || "-",
+      colonX: 460,
+      valueX: 480,
+      maxW: 92,
+      lineStep: 20,
+    },
+    {
+      label: "ACCOUNT STATUS",
+      value: bank.accountStatus || "ACTIVE",
+      colonX: 460,
+      valueX: 480,
+      maxW: 92,
+      lineStep: 20,
+    },
+    {
+      label: "ACCOUNT TYPE",
+      value: bank.accountType,
+      colonX: 460,
+      valueX: 480,
+      maxW: 88,
+      lineStep: 10,
+    },
+    { label: "CURRENCY", value: bank.currency, colonX: 460, valueX: 480, maxW: 92, lineStep: 20 },
   ];
 
   let leftY = startY;
-  doc.setFontSize(8.8);
+  doc.setFontSize(10);
   for (const [label, value, boldValue] of leftItems) {
     const labelLines = label.split("\n");
-    const isAddress = label.startsWith("COMMUNICATION");
     const isEmail = label === "EMAIL ID" && value.includes("@");
-    const valLines = doc.splitTextToSize(value, contentWidth * 0.5 - leftLabelW - 22);
+    doc.setFont("helvetica", boldValue ? "bold" : "normal");
+    const valLines: string[] = doc.splitTextToSize(value, rightColX - leftValX - 8);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(0, 0, 0);
-    doc.text(labelLines, leftColX, leftY);
-    doc.text(":", leftColX + leftLabelW, leftY);
+    labelLines.forEach((line, idx) => doc.text(line, leftColX, leftY + idx * 10));
+    doc.text(":", leftColonX, leftY);
 
     doc.setFont("helvetica", boldValue ? "bold" : "normal");
-    doc.setTextColor(0, 0, isEmail ? 238 : 0);
-    const lineStep = isAddress ? 20 : 12;
-    valLines.forEach((line: string, idx: number) => {
-      const ly = leftY + idx * lineStep;
-      doc.text(line, leftColX + leftLabelW + 14, ly);
+    doc.setTextColor(0, 0, isEmail ? 255 : 0);
+    valLines.forEach((line, idx) => {
+      const ly = leftY + idx * 20;
+      doc.text(line, leftValX, ly);
       if (isEmail) {
-        doc.link(leftColX + leftLabelW + 14, ly - 8, doc.getTextWidth(line), 11, {
+        doc.link(leftValX, ly - 8, doc.getTextWidth(line), 11, {
           url: `mailto:${line}`,
         });
       }
@@ -134,23 +174,26 @@ export function drawIdfcCustomerMetadataGrid(params: {
   }
 
   let rightY = startY;
-  for (const [label, value, boldValue] of rightItems) {
-    const isAcctType = label === "ACCOUNT TYPE";
-    const maxW = isAcctType ? 70 : contentWidth * 0.5 - rightLabelW - 14;
-    const valLines = doc.splitTextToSize(value, maxW);
+  for (const item of rightItems) {
+    doc.setFont("helvetica", "normal");
+    const valLines: string[] = doc.splitTextToSize(item.value, item.maxW);
     doc.setFont("helvetica", "bold");
     doc.setTextColor(0, 0, 0);
-    doc.text(label, rightColX, rightY);
-    doc.text(":", rightColX + rightLabelW, rightY);
+    doc.text(item.label, rightColX, rightY);
+    doc.text(":", item.colonX, rightY);
 
-    doc.setFont("helvetica", boldValue ? "bold" : "normal");
-    const lineStep = isAcctType ? 10 : 20;
-    valLines.forEach((line: string, idx: number) => {
-      doc.text(line, rightColX + rightLabelW + 10, rightY + idx * lineStep);
+    doc.setFont("helvetica", "normal");
+    valLines.forEach((line, idx) => {
+      doc.text(line, item.valueX, rightY + idx * item.lineStep);
     });
-    rightY += isAcctType ? (valLines.length > 1 ? 30 : 20) : valLines.length * 20;
+    rightY +=
+      item.label === "ACCOUNT TYPE"
+        ? valLines.length > 1
+          ? valLines.length * 10 + 10
+          : 20
+        : valLines.length * 20;
   }
 
   doc.setTextColor(0, 0, 0);
-  return Math.max(leftY, rightY) + 0.5;
+  return Math.max(leftY, rightY);
 }

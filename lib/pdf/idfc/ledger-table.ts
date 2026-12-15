@@ -1,11 +1,34 @@
 import type { jsPDF } from "jspdf";
 import { formatIdfcAmount, formatIdfcTxnDate } from "@/lib/bank/format";
 import type { BankLedgerSummary } from "@/lib/types/bank";
+import { measureIdfcTransactionRow } from "./particulars";
+
+export {
+  measureIdfcTransactionRow,
+  normalizeIdfcParticulars,
+  wrapIdfcParticulars,
+} from "./particulars";
 
 export interface IdfcColumnSpec {
   label: string;
   x: number;
   width: number;
+}
+
+function drawRowGrid(
+  doc: jsPDF,
+  cols: IdfcColumnSpec[],
+  marginX: number,
+  y: number,
+  contentWidth: number,
+  rowHeight: number,
+): void {
+  doc.setDrawColor(0, 0, 0);
+  doc.setLineWidth(1.0);
+  doc.rect(marginX, y, contentWidth, rowHeight);
+  for (let i = 1; i < cols.length; i++) {
+    doc.line(cols[i]!.x, y, cols[i]!.x, y + rowHeight);
+  }
 }
 
 export function buildIdfcColumns(marginX: number, contentWidth: number): IdfcColumnSpec[] {
@@ -35,19 +58,19 @@ export function drawIdfcLedgerHeader(
   contentWidth: number,
 ): number {
   const headerH = 25;
-  doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(0.75);
-  doc.rect(marginX, y, contentWidth, headerH);
-  for (let i = 1; i < cols.length; i++) {
-    doc.line(cols[i]!.x, y, cols[i]!.x, y + headerH);
-  }
+  drawRowGrid(doc, cols, marginX, y, contentWidth, headerH);
 
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.8);
+  doc.setFontSize(10);
   doc.setTextColor(0, 0, 0);
   for (const col of cols) {
     const lines = col.label.split("\n");
-    doc.text(lines, col.x + col.width / 2, y + 10.5, { align: "center" });
+    const firstLine = lines[0]!;
+    doc.text(firstLine, col.x + col.width / 2, y + 10, { align: "center" });
+    if (lines[1]) {
+      const subheaderX = col.x + (col.width - doc.getTextWidth(firstLine)) / 2;
+      doc.text(lines[1], subheaderX, y + 20);
+    }
   }
   return y + headerH;
 }
@@ -61,26 +84,15 @@ export function drawIdfcOpeningBalanceRow(
   openingBalance: number,
 ): number {
   const rowH = 25;
-  doc.setDrawColor(0, 0, 0);
-  doc.setLineWidth(0.7);
-  doc.rect(marginX, y, contentWidth, rowH);
-  for (let i = 1; i < cols.length; i++) {
-    doc.line(cols[i]!.x, y, cols[i]!.x, y + rowH);
-  }
+  drawRowGrid(doc, cols, marginX, y, contentWidth, rowH);
   doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.3);
+  doc.setFontSize(8);
   doc.setTextColor(0, 0, 0);
-  doc.text("Opening Balance", cols[2]!.x + cols[2]!.width / 2, y + 15, { align: "center" });
-  doc.text(formatIdfcAmount(openingBalance), cols[6]!.x + cols[6]!.width - 2.5, y + 15, {
+  doc.text("Opening Balance", cols[2]!.x + cols[2]!.width / 2, y + 10, { align: "center" });
+  doc.text(formatIdfcAmount(openingBalance), cols[6]!.x + cols[6]!.width - 2.1, y + 10, {
     align: "right",
   });
   return y + rowH;
-}
-
-export function wrapIdfcParticulars(doc: jsPDF, details: string, maxWidth: number): string[] {
-  const normalized = details.replace(/\//g, "/ ");
-  const lines: string[] = doc.splitTextToSize(normalized, maxWidth);
-  return lines.map((line) => line.replace(/\/ /g, "/"));
 }
 
 export function renderIdfcTransactionRows(params: {
@@ -95,36 +107,33 @@ export function renderIdfcTransactionRows(params: {
   let y = startY;
 
   for (const row of rows) {
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8);
+    const { wrappedDetails, rowHeight: rh } = measureIdfcTransactionRow(
+      doc,
+      row.details,
+      cols[2]!.width,
+    );
+    drawRowGrid(doc, cols, marginX, y, contentWidth, rh);
     doc.setTextColor(0, 0, 0);
-    const wrappedDetails = wrapIdfcParticulars(doc, row.details, cols[2]!.width - 6);
-    const rh = Math.max(25, wrappedDetails.length * 9.8 + 8);
-
-    doc.setDrawColor(0, 0, 0);
-    doc.setLineWidth(0.7);
-    doc.rect(marginX, y, contentWidth, rh);
-    for (let i = 1; i < cols.length; i++) {
-      doc.line(cols[i]!.x, y, cols[i]!.x, y + rh);
-    }
 
     const idfcDate = formatIdfcTxnDate(row.txnDate);
-    const textTop = y + 12;
-    doc.text(idfcDate, cols[0]!.x + 3, textTop);
-    doc.text(idfcDate, cols[1]!.x + 3, textTop);
-    doc.text(wrappedDetails, cols[2]!.x + 3, textTop);
+    const textTop = y + 10;
+    doc.text(idfcDate, cols[0]!.x + 5.7, textTop);
+    doc.text(idfcDate, cols[1]!.x + 5.7, textTop);
+    wrappedDetails.forEach((line, idx) => {
+      doc.text(line, cols[2]!.x + 7, textTop + idx * 10);
+    });
 
     if (row.debit > 0) {
-      doc.text(formatIdfcAmount(row.debit), cols[4]!.x + cols[4]!.width - 2.5, textTop, {
+      doc.text(formatIdfcAmount(row.debit), cols[4]!.x + cols[4]!.width - 2.4, textTop, {
         align: "right",
       });
     }
     if (row.credit > 0) {
-      doc.text(formatIdfcAmount(row.credit), cols[5]!.x + cols[5]!.width - 2.5, textTop, {
+      doc.text(formatIdfcAmount(row.credit), cols[5]!.x + cols[5]!.width - 2.4, textTop, {
         align: "right",
       });
     }
-    doc.text(formatIdfcAmount(row.balance), cols[6]!.x + cols[6]!.width - 2.5, textTop, {
+    doc.text(formatIdfcAmount(row.balance), cols[6]!.x + cols[6]!.width - 2.4, textTop, {
       align: "right",
     });
 

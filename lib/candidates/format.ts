@@ -28,9 +28,20 @@ export function formatCandidateCityStatePin(
 }
 
 export function formatCandidateMultilineAddress(
-  candidate: Pick<CandidateDTO, "addressLine1" | "city" | "state" | "pinCode">,
+  candidate: Pick<CandidateDTO, "addressLine1" | "city" | "state" | "pinCode"> & {
+    addressLine2?: string;
+  },
+  options: { includeCity?: boolean } = {},
 ): string {
-  return `${candidate.addressLine1},\n${candidate.city},\n${candidate.state} - ${candidate.pinCode}`;
+  const { includeCity = true } = options;
+  const lines = [candidate.addressLine1];
+  if (candidate.addressLine2?.trim()) {
+    lines.push(candidate.addressLine2.trim());
+  }
+  if (includeCity && candidate.city.trim()) {
+    lines.push(candidate.city.trim());
+  }
+  return `${lines.join(",\n")},\n${candidate.state} - ${candidate.pinCode}`;
 }
 
 export function toSafeFileSegment(name: string, fallback = "Candidate"): string {

@@ -78,7 +78,7 @@ export function generateRandomBankTransactions(
 
   for (const m of targetMonths) {
     const span = Math.max(1, m.maxDay - m.minDay + 1);
-    const txnsInMonth = span >= 10 ? 6 + Math.floor(rng() * 3) : Math.max(2, Math.min(4, span));
+    const txnsInMonth = span >= 10 ? 9 + Math.floor(rng() * 4) : Math.max(2, Math.min(4, span));
 
     for (let i = 0; i < txnsInMonth; i++) {
       const day = m.minDay + Math.floor(rng() * span);

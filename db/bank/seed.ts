@@ -1,6 +1,7 @@
+import { eq } from "drizzle-orm";
 import { getStudioDb, type StudioDbOrTx } from "../index";
 import { ensureDefaultCandidate, ensureSecondaryIdfcCandidate } from "../candidates/seed";
-import { banks, bankTransactions } from "./schema";
+import { banks, bankStatementHistory, bankTransactions } from "./schema";
 import {
   IDFC_DEFAULT_METADATA,
   IDFC_INITIAL_SALARY_CREDIT_INR,
@@ -44,7 +45,7 @@ export function seedBankDatabase(
       currency: "INR",
       openingBalance: 144111.5,
       page1ItemCount: 5,
-      expectedTxnCount: 16,
+      expectedTxnCount: INITIAL_TRANSACTIONS.length,
       password: "KAUSHLENDRA85492004",
       logoPath: "/banks/idbi/logo.jpg",
       watermarkPath: "/banks/idbi/watermark.jpg",
@@ -67,33 +68,7 @@ export function seedBankDatabase(
     )
     .run();
 
-  const idfcSalaryTxns = [
-    {
-      txnDate: "03 Nov 2026",
-      details: buildOntopSalaryDetails("ONTOP1115469", "idfc"),
-      debit: 0,
-      credit: IDFC_INITIAL_SALARY_CREDIT_INR,
-    },
-    {
-      txnDate: "03 Dec 2026",
-      details: buildOntopSalaryDetails("ONTOP1159327", "idfc"),
-      debit: 0,
-      credit: IDFC_INITIAL_SALARY_CREDIT_INR,
-    },
-  ];
-  const idfcRandomTxns = generateRandomBankTransactions({
-    bankSlug: "idfc",
-    openingBalance: IDFC_DEFAULT_METADATA.openingBalance,
-    invoiceDates: ["05/11/2026", "05/12/2026"],
-    existingSalaryTxns: idfcSalaryTxns,
-    seed: "idfc-seed",
-    today: new Date(2026, 11, 15),
-  });
-  const idfcCombinedTxns = [...idfcSalaryTxns, ...idfcRandomTxns].sort((a, b) => {
-    const aTime = parseBankTxnDate(a.txnDate)?.getTime() ?? 0;
-    const bTime = parseBankTxnDate(b.txnDate)?.getTime() ?? 0;
-    return aTime - bTime;
-  });
+  const idfcCombinedTxns = buildIdfcSeedTransactions();
 
   const [idfcBank] = db
     .insert(banks)
@@ -120,4 +95,102 @@ export function seedBankDatabase(
     .run();
 
   return { seeded: true };
+}
+
+function buildIdfcSeedTransactions(): Array<{
+  txnDate: string;
+  details: string;
+  debit: number;
+  credit: number;
+}> {
+  const idfcSalaryTxns = [
+    {
+      txnDate: "03 Nov 2026",
+      details: buildOntopSalaryDetails("ONTOP1115469", "idfc"),
+      debit: 0,
+      credit: IDFC_INITIAL_SALARY_CREDIT_INR,
+    },
+    {
+      txnDate: "03 Dec 2026",
+      details: buildOntopSalaryDetails("ONTOP1159327", "idfc"),
+      debit: 0,
+      credit: IDFC_INITIAL_SALARY_CREDIT_INR,
+    },
+  ];
+  const idfcRandomTxns = generateRandomBankTransactions({
+    bankSlug: "idfc",
+    openingBalance: IDFC_DEFAULT_METADATA.openingBalance,
+    invoiceDates: ["05/11/2026", "05/12/2026"],
+    existingSalaryTxns: idfcSalaryTxns,
+    seed: "idfc-seed",
+    today: new Date(2026, 11, 15),
+  });
+  return [...idfcSalaryTxns, ...idfcRandomTxns].sort((a, b) => {
+    const aTime = parseBankTxnDate(a.txnDate)?.getTime() ?? 0;
+    const bTime = parseBankTxnDate(b.txnDate)?.getTime() ?? 0;
+    return aTime - bTime;
+  });
+}
+
+/**
+ * Resets bank_transactions and bank_statement_history for existing banks while
+ * preserving candidates, banks metadata, invoices, and taxhoa records.
+ */
+export function resetBankTransactionsOnly(db: StudioDbOrTx = getStudioDb()): {
+  resetCount: number;
+} {
+  db.delete(bankStatementHistory).run();
+  db.delete(bankTransactions).run();
+
+  const existingBanks = db.select().from(banks).all();
+  let resetCount = 0;
+
+  for (const bank of existingBanks) {
+    if (bank.slug === "idbi") {
+      db.insert(bankTransactions)
+        .values(
+          INITIAL_TRANSACTIONS.map((txn, idx) => ({
+            bankId: bank.id,
+            sortOrder: idx + 1,
+            txnDate: txn.txnDate,
+            details: txn.details,
+            debit: txn.debit,
+            credit: txn.credit,
+          })),
+        )
+        .run();
+      db.update(banks)
+        .set({ expectedTxnCount: INITIAL_TRANSACTIONS.length })
+        .where(eq(banks.id, bank.id))
+        .run();
+      resetCount += 1;
+    } else if (bank.slug === "idfc") {
+      const idfcTxns = buildIdfcSeedTransactions();
+      db.insert(bankTransactions)
+        .values(
+          idfcTxns.map((txn, idx) => ({
+            bankId: bank.id,
+            sortOrder: idx + 1,
+            txnDate: txn.txnDate,
+            details: txn.details,
+            debit: txn.debit,
+            credit: txn.credit,
+          })),
+        )
+        .run();
+      const nextCommAddress = bank.communicationAddress.includes("Agra AGRA")
+        ? IDFC_DEFAULT_METADATA.communicationAddress
+        : bank.communicationAddress;
+      db.update(banks)
+        .set({
+          expectedTxnCount: idfcTxns.length,
+          communicationAddress: nextCommAddress,
+        })
+        .where(eq(banks.id, bank.id))
+        .run();
+      resetCount += 1;
+    }
+  }
+
+  return { resetCount };
 }

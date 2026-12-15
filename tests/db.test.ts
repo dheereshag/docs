@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createStudioDatabase, resolveStudioDatabasePath } from "@/db";
 import { getAllBanks, getBankBySlug } from "@/db/bank/queries";
+import { INITIAL_TRANSACTIONS } from "@/db/bank/seed-data";
 import { seedBankDatabase } from "@/db/bank/seed";
 import { getAllCandidates, getCandidatesWithUsage } from "@/db/candidates/queries";
 import { getInvoicesData } from "@/db/invoice/queries";
@@ -48,7 +49,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(banks[0]?.candidateId).toBe(cand?.id);
 
     const idbi = getBankBySlug("idbi", db);
-    expect(idbi?.transactions).toHaveLength(16);
+    expect(idbi?.transactions).toHaveLength(INITIAL_TRANSACTIONS.length);
     expect(idbi?.statementHistory).toEqual([]);
 
     const idfc = getBankBySlug("idfc", db);
@@ -71,6 +72,23 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(taxhoa.formattedSalaryInr).toBe("INR 92,000");
     expect(taxhoa.benefits).toHaveLength(4);
     expect(taxhoa.letters).toHaveLength(3);
+
+    expect(await seedStudioDatabase(db, { resetTransactions: true, fetchFx: false })).toMatchObject(
+      {
+        taxhoaSeeded: false,
+        invoiceSeeded: false,
+        bankSeeded: false,
+        transactionsReset: true,
+      },
+    );
+    const resetIdbi = getBankBySlug("idbi", db);
+    const resetIdfc = getBankBySlug("idfc", db);
+    expect(resetIdbi?.transactions.some((t) => /santosh/i.test(t.details))).toBe(false);
+    expect(resetIdfc?.transactions.some((t) => /santosh/i.test(t.details))).toBe(false);
+    expect(resetIdbi?.transactions.some((t) => /airtel/i.test(t.details))).toBe(false);
+    expect(resetIdfc?.transactions.some((t) => /airtel/i.test(t.details))).toBe(false);
+    expect(resetIdbi?.transactions.some((t) => /manorma/i.test(t.details))).toBe(true);
+    expect(resetIdfc?.transactions.some((t) => /manorma/i.test(t.details))).toBe(true);
 
     sqlite.close();
   });

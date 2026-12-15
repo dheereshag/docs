@@ -16,6 +16,11 @@ export const candidateSchema = z.object({
   lastName: requiredText("Last name is required"),
   role: requiredText("Role / scope is required"),
   addressLine1: requiredText("Address line 1 is required"),
+  addressLine2: z
+    .string()
+    .overwrite(collapseWhitespace)
+    .optional()
+    .transform((val) => val ?? ""),
   city: requiredText("City is required"),
   state: requiredText("State is required"),
   pinCode: requiredText("PIN code must be at least 4 characters", 4),

@@ -9,6 +9,7 @@ export const candidates = sqliteTable(
     lastName: text("last_name").notNull().default(""),
     role: text("role").notNull(),
     addressLine1: text("address_line_1").notNull(),
+    addressLine2: text("address_line_2").notNull().default(""),
     city: text("city").notNull(),
     state: text("state").notNull(),
     pinCode: text("pin_code").notNull(),

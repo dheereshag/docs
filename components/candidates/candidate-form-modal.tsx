@@ -38,6 +38,7 @@ function toDefaultValues(candidate?: CandidateDTO | null): CandidateFormValues {
     lastName: candidate?.lastName ?? "",
     role: candidate?.role ?? "",
     addressLine1: candidate?.addressLine1 ?? "",
+    addressLine2: candidate?.addressLine2 ?? "",
     city: candidate?.city ?? "",
     state: candidate?.state ?? "",
     pinCode: candidate?.pinCode ?? "",

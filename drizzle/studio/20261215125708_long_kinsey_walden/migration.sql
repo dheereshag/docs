@@ -1,0 +1,1 @@
+ALTER TABLE `candidates` ADD `address_line_2` text DEFAULT '' NOT NULL;

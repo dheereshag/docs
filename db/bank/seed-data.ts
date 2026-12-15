@@ -9,7 +9,7 @@ export const IDFC_DEFAULT_METADATA = {
   accountNumber: "10294418507",
   customerId: "5226181370",
   communicationAddress:
-    "C/O Arun Kumar Agarwal\nB-42 B Albatiya Road\nBalaji Puram Shahaganj\nAgra AGRA 282010 UTTAR\nPRADESH INDIA",
+    "C/O Arun Kumar Agarwal\nB-42 B Albatiya Road\nBalaji Puram Shahaganj\nAGRA 282010 UTTAR\nPRADESH INDIA",
   emailMasked: "d********g@gmail.com",
   phoneMasked: "********5528",
   ckycMasked: "***********6482",
@@ -39,7 +39,7 @@ export const INITIAL_TRANSACTIONS: Array<{
   {
     txnDate: "02 Aug 2026",
     details:
-      "YESB0YBLUPI/Mr\nSANTOSHSAH /XXXXX\n/q607334392@ybl\n/UPI/657610294812/Paid\nvia SuperMoney",
+      "HDFC0000001/MANORMA\nAGARWAL /XXXXX\n/7455021@hdfcbank\n/UPI/657610294812/Paid\nvia SuperMoney",
     debit: 45,
     credit: 0,
   },
@@ -48,6 +48,13 @@ export const INITIAL_TRANSACTIONS: Array<{
     details: "INWREMIT-G0822330980154-\nONTOP HOLDINGS INC-\nTRANGLO",
     debit: 0,
     credit: INITIAL_SALARY_CREDIT_INR,
+  },
+  {
+    txnDate: "09 Aug 2026",
+    details:
+      "ICIC0DC0099/AMAZON PAY\n/XXXXX33491/amazonpay@icici\n/UPI/657690182734/Paid\nvia SuperMoney",
+    debit: 1299,
+    credit: 0,
   },
   {
     txnDate: "12 Aug 2026",
@@ -61,6 +68,13 @@ export const INITIAL_TRANSACTIONS: Array<{
     details:
       "FDRL0002540/MALAY\nGUHA/XXXXX\n/malayguha1@fbl\n/UPI/657803317552/Paid\nvia SuperMoney",
     debit: 15000,
+    credit: 0,
+  },
+  {
+    txnDate: "22 Aug 2026",
+    details:
+      "HDFC0000240/BIGBASKET\n/XXXXX55210/bigbasket@hdfcbank\n/UPI/657809182734/Paid\nvia SuperMoney",
+    debit: 1420,
     credit: 0,
   },
   {
@@ -82,17 +96,24 @@ export const INITIAL_TRANSACTIONS: Array<{
     credit: INITIAL_SALARY_CREDIT_INR,
   },
   {
+    txnDate: "10 Sep 2026",
+    details:
+      "UTIB0000100/FLIPKART\n/XXXXX78120/flipkart@axisbank\n/UPI/657891029384/Paid\nvia SuperMoney",
+    debit: 1499,
+    credit: 0,
+  },
+  {
     txnDate: "14 Sep 2026",
     details:
-      "YESB0YBLUPI/Mr\nSANTOSHSAH /XXXXX\n/q607334392@ybl\n/UPI/657892019482/Paid\nvia SuperMoney",
+      "HDFC0000001/MANORMA\nAGARWAL /XXXXX\n/7455021@hdfcbank\n/UPI/657892019482/Paid\nvia SuperMoney",
     debit: 25000,
     credit: 0,
   },
   {
-    txnDate: "21 Sep 2026",
+    txnDate: "18 Sep 2026",
     details:
-      "AIRTEL001/AIRTEL BILL\n/XXXXX51139/airtelpayment\n@icici/UPI/657899201482\n/Paid via SuperMoney",
-    debit: 499,
+      "ICIC0000106/APOLLO PHARMACY\n/XXXXX61209/apollopharmacy@icici\n/UPI/657895019283/Paid\nvia SuperMoney",
+    debit: 620,
     credit: 0,
   },
   {
@@ -128,9 +149,15 @@ export const INITIAL_TRANSACTIONS: Array<{
     credit: 0,
   },
   {
+    txnDate: "11 Oct 2026",
+    details: "SBIN0001234/IRCTC\n/XXXXX44190/irctc@sbi\n/UPI/658032910485/Paid\nvia SuperMoney",
+    debit: 960,
+    credit: 0,
+  },
+  {
     txnDate: "15 Oct 2026",
     details:
-      "YESB0YBLUPI/Mr\nSANTOSHSAH /XXXXX\n/q607334392@ybl\n/UPI/658049102834/Paid\nvia SuperMoney",
+      "HDFC0000001/MANORMA\nAGARWAL /XXXXX\n/7455021@hdfcbank\n/UPI/658049102834/Paid\nvia SuperMoney",
     debit: 25000,
     credit: 0,
   },

@@ -3,6 +3,7 @@ import {
   collapseMultilineWhitespace,
   collapseWhitespace,
   deriveCandidateFullName,
+  formatCandidateMultilineAddress,
 } from "@/lib/candidates/format";
 import { INVOICE_FIXED } from "@/lib/invoice/constants";
 import {
@@ -45,6 +46,27 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
         lastName: "Doe",
       }),
     ).toBe("Jane Doe");
+    expect(
+      formatCandidateMultilineAddress({
+        addressLine1: "Line 1",
+        addressLine2: "Line 2",
+        city: "Agra",
+        state: "UP",
+        pinCode: "282010",
+      }),
+    ).toBe("Line 1,\nLine 2,\nAgra,\nUP - 282010");
+    expect(
+      formatCandidateMultilineAddress(
+        {
+          addressLine1: "Line 1",
+          addressLine2: "Line 2",
+          city: "Agra",
+          state: "UP",
+          pinCode: "282010",
+        },
+        { includeCity: false },
+      ),
+    ).toBe("Line 1,\nLine 2,\nUP - 282010");
   });
 
   it("parses, formats, and derives 3-day offer deadline for TaxHoa dates", () => {
