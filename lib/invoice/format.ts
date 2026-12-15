@@ -33,7 +33,7 @@ export function formatInrAmount(amount: number): string {
 }
 
 export function formatRateText(rate: number): string {
-  return `1 USD = ${Number(rate).toFixed(5)} INR`;
+  return `1 USD = ${Number(rate).toFixed(6)} INR`;
 }
 
 export function computeUsdAmount(inrAmount: number, rate: number): number {

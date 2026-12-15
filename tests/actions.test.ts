@@ -95,7 +95,7 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
   it("validates and persists invoice regeneration and FX sync", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(
       async () =>
-        new Response(JSON.stringify({ rates: { INR: 84.12345 } }), {
+        new Response(JSON.stringify({ usd: { inr: 84.123456 } }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
@@ -133,7 +133,8 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
       "2026-04-30",
     ]);
     expect(after.invoices.every((s) => s.buyer === "Amoeba Global FZ LLC")).toBe(true);
-    expect(after.invoices.every((s) => s.exchangeRate === 84.12345)).toBe(true);
+    expect(after.invoices.every((s) => s.exchangeRate === 84.123456)).toBe(true);
+    expect(after.invoices.every((s) => s.rateText === "1 USD = 84.123456 INR")).toBe(true);
 
     const newLastInvoiceNum = Number(
       after.invoices[after.invoices.length - 1]?.invoiceNo.replace(INVOICE_FIXED.prefix, ""),

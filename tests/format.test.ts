@@ -98,7 +98,8 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
   it("formats INR, salary, and USD currency strings", () => {
     expect(formatInrAmount(92000)).toBe("92,000 INR");
     expect(formatSalaryInr(92000)).toBe("INR 92,000");
-    expect(formatRateText(82.15)).toBe("1 USD = 82.15000 INR");
+    expect(formatRateText(82.15)).toBe("1 USD = 82.150000 INR");
+    expect(formatRateText(84.12345678)).toBe("1 USD = 84.123457 INR");
     expect(formatUsdFromInr(92000, 92)).toBe("1,000.00 USD");
     expect(formatUsdFromInr(100, 0)).toBe("100.00 USD");
   });
@@ -143,24 +144,37 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
   it("chains historical FX APIs and throws cleanly when all providers fail", async () => {
     const fetchMock = vi
       .spyOn(globalThis, "fetch")
-      .mockRejectedValueOnce(new Error("Frankfurter down"))
+      .mockRejectedValueOnce(new Error("jsDelivr down"))
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ usd: { inr: 83.91 } }), {
+        new Response(JSON.stringify({ usd: { inr: 83.912345 } }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
       );
 
-    await expect(fetchHistoricalExchangeRate("2026-10-05")).resolves.toBe(83.91);
+    await expect(fetchHistoricalExchangeRate("2026-10-05")).resolves.toBe(83.912345);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock.mock.calls[0]?.[0]).toContain("api.frankfurter.dev");
-    expect(fetchMock.mock.calls[1]?.[0]).toContain(
+    expect(fetchMock.mock.calls[0]?.[0]).toContain(
       "cdn.jsdelivr.net/npm/@fawazahmed0/currency-api",
     );
+    expect(fetchMock.mock.calls[1]?.[0]).toContain("currency-api.pages.dev");
 
     fetchMock.mockReset();
     fetchMock
-      .mockRejectedValueOnce(new Error("Frankfurter down"))
+      .mockRejectedValueOnce(new Error("jsDelivr down"))
+      .mockRejectedValueOnce(new Error("Pages down"))
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ rates: { INR: 84.12 } }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    await expect(fetchHistoricalExchangeRate("2026-10-05")).resolves.toBe(84.12);
+    expect(fetchMock.mock.calls[2]?.[0]).toContain("api.frankfurter.dev");
+
+    fetchMock.mockReset();
+    fetchMock
+      .mockRejectedValueOnce(new Error("jsDelivr down"))
       .mockResolvedValueOnce(new Response("Not Found", { status: 404 }))
       .mockResolvedValueOnce(new Response("Unavailable", { status: 503 }));
 

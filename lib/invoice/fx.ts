@@ -14,22 +14,12 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 4000): Promise<unkn
 
 /**
  * Fetches historical USD->INR exchange rate using a chained keyless API pipeline:
- * 1. Frankfurter (ECB reference rates)
- * 2. Fawazahmed0 Currency API via jsDelivr CDN (daily historical including weekends)
- * 3. Fawazahmed0 Currency API via Cloudflare Pages mirror
+ * 1. Fawazahmed0 Currency API via jsDelivr CDN (high-precision daily historical including weekends)
+ * 2. Fawazahmed0 Currency API via Cloudflare Pages mirror
+ * 3. Frankfurter (ECB reference rate fallback)
  */
 export async function fetchHistoricalExchangeRate(dateStr: string): Promise<number> {
   const providers: Array<{ name: string; fetchRate: () => Promise<number | null> }> = [
-    {
-      name: "Frankfurter (ECB)",
-      fetchRate: async () => {
-        const data = (await fetchJsonWithTimeout(
-          `https://api.frankfurter.dev/v1/${dateStr}?base=USD&symbols=INR`,
-        )) as { rates?: { INR?: unknown } };
-        const rate = Number(data?.rates?.INR);
-        return Number.isFinite(rate) && rate > 0 ? rate : null;
-      },
-    },
     {
       name: "Currency API (jsDelivr)",
       fetchRate: async () => {
@@ -47,6 +37,16 @@ export async function fetchHistoricalExchangeRate(dateStr: string): Promise<numb
           `https://${dateStr}.currency-api.pages.dev/v1/currencies/usd.json`,
         )) as { usd?: { inr?: unknown } };
         const rate = Number(data?.usd?.inr);
+        return Number.isFinite(rate) && rate > 0 ? rate : null;
+      },
+    },
+    {
+      name: "Frankfurter (ECB)",
+      fetchRate: async () => {
+        const data = (await fetchJsonWithTimeout(
+          `https://api.frankfurter.dev/v1/${dateStr}?base=USD&symbols=INR`,
+        )) as { rates?: { INR?: unknown } };
+        const rate = Number(data?.rates?.INR);
         return Number.isFinite(rate) && rate > 0 ? rate : null;
       },
     },
