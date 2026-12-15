@@ -2,8 +2,14 @@ import { format, isValid, parse } from "date-fns";
 import type { BankLedgerSummary, BankTransactionDTO } from "@/lib/types/bank";
 import { pad2 } from "@/lib/utils";
 
-/** Converts an invoice `dd/MM/yyyy` payment date into bank ledger `dd MMM yyyy` format. */
-export function toBankTxnDateFromPaymentDate(ddMmYyyy: string): string {
+export {
+  deriveStatementPeriod,
+  filterBankLedgerForPeriod,
+  resolveStatementPeriodRange,
+} from "./period";
+
+/** Converts an invoice `dd/MM/yyyy` date into bank ledger `dd MMM yyyy` format. */
+export function toBankTxnDateFromInvoiceDate(ddMmYyyy: string): string {
   const parsed = parse(ddMmYyyy.trim(), "dd/MM/yyyy", new Date());
   if (!isValid(parsed)) {
     return ddMmYyyy;
@@ -51,32 +57,6 @@ export function formatIdfcAmount(amount: number): string {
   });
 }
 
-/** Derives `YYYY-MM-DD TO YYYY-MM-DD` statement period from ledger transaction dates. */
-export function deriveStatementPeriod(
-  transactions: ReadonlyArray<{ txnDate: string }>,
-  today: Date = new Date(),
-): string {
-  const dates = transactions
-    .map((t) => parseBankTxnDate(t.txnDate))
-    .filter((d): d is Date => d !== null)
-    .sort((a, b) => a.getTime() - b.getTime());
-
-  if (dates.length === 0) {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
-    return `${format(start, "yyyy-MM-dd")} TO ${format(today, "yyyy-MM-dd")}`;
-  }
-
-  const earliest = dates[0]!;
-  const latest = dates[dates.length - 1]!;
-  const periodStart = new Date(earliest.getFullYear(), earliest.getMonth(), 1);
-
-  const sameMonthAsToday =
-    latest.getFullYear() === today.getFullYear() && latest.getMonth() === today.getMonth();
-  const periodEnd = sameMonthAsToday && today > latest ? today : latest;
-
-  return `${format(periodStart, "yyyy-MM-dd")} TO ${format(periodEnd, "yyyy-MM-dd")}`;
-}
-
 export function formatInrCurrency(amount: number, currency = "INR"): string {
   return `${currency} ${Number(amount).toLocaleString("en-IN", {
     minimumFractionDigits: 2,
@@ -114,7 +94,10 @@ export function computeBankLedger(
   };
 }
 
-export function formatStatementTimestamp(date = new Date()): {
+export function formatStatementTimestamp(
+  date = new Date(),
+  options?: { slug?: string; accountNumber?: string },
+): {
   filename: string;
   displayDateStr: string;
 } {
@@ -124,9 +107,15 @@ export function formatStatementTimestamp(date = new Date()): {
   const hours = pad2(date.getHours());
   const minutes = pad2(date.getMinutes());
   const seconds = pad2(date.getSeconds());
+  const ms = String(date.getMilliseconds()).padStart(3, "0");
+
+  const filename =
+    options?.slug === "idfc" && options.accountNumber
+      ? `IDFCFIRSTBankstatement_${options.accountNumber}_${hours}${minutes}${seconds}${ms}.pdf`
+      : `AccountStatement_${day}-${month}-${year} ${hours}_${minutes}_${seconds}.pdf`;
 
   return {
-    filename: `AccountStatement_${day}-${month}-${year} ${hours}_${minutes}_${seconds}.pdf`,
+    filename,
     displayDateStr: `${day}/${month}/${year}, ${hours}:${minutes}:${seconds}`,
   };
 }

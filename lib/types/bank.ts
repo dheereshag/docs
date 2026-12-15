@@ -65,3 +65,10 @@ export interface BankLedgerSummary {
   totalCredits: number;
   endingBalance: number;
 }
+
+export type StatementPeriodPreset = "last-1m" | "last-3m" | "last-6m" | "all" | "custom";
+
+export interface StatementPeriodRange {
+  fromIso?: string;
+  toIso?: string;
+}

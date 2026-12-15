@@ -34,7 +34,6 @@ export interface InvoiceSlipDTO {
   buyer: string;
   issueDate: string;
   dueDate: string;
-  paymentDate: string;
   dueDateIso: string;
   exchangeRate: number;
   metadataDateIso: string;
@@ -65,7 +64,6 @@ export interface GeneratedSlipDraft {
   buyer: string;
   issueDate: string;
   dueDate: string;
-  paymentDate: string;
   dueDateIso: string;
   exchangeRate: number;
   amountInr: number;

@@ -9,22 +9,16 @@ import {
   TaxhoaConfigForm,
   type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-config-form";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { PdfExportHeaderButton, PdfExportRow } from "@/components/ui/pdf-export";
+import { TaxhoaExportsCard } from "@/components/taxhoa/taxhoa-exports-card";
+import { TaxhoaHeader } from "@/components/taxhoa/taxhoa-header";
 import { StatusBanner } from "@/components/ui/status-banner";
-import { toSafeFileSegment } from "@/lib/candidates/format";
+import { exportTaxhoaLettersPdf } from "@/components/taxhoa/taxhoa-export";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
+import { useMergedCandidates } from "@/lib/hooks/use-merged-candidates";
 import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
-
-const TAXHOA_ASSET_PATHS = [
-  "/taxhoa/logo.svg",
-  "/taxhoa/seal.png",
-  "/taxhoa/sign.png",
-  "/taxhoa/candidate-sign.png",
-] as const;
 
 function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
   return {
@@ -37,16 +31,6 @@ function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
   };
 }
 
-function getLetterSubtitle(letter: TaxhoaLetterDTO, taxhoa: TaxhoaSettingsDTO): string {
-  if (letter.slug === "offer") {
-    return `Offer dated ${taxhoa.offerDate}`;
-  }
-  if (letter.slug === "experience") {
-    return `Issued ${taxhoa.issueDate}`;
-  }
-  return `Relieved ${taxhoa.relievingDate}`;
-}
-
 export function TaxhoaWorkspace({
   taxhoa,
   candidates: initialCandidates,
@@ -54,18 +38,6 @@ export function TaxhoaWorkspace({
   taxhoa: TaxhoaSettingsDTO;
   candidates: CandidateDTO[];
 }): React.JSX.Element {
-  const [localCandidateEdits, setLocalCandidateEdits] = useState<Map<number, CandidateDTO>>(
-    () => new Map(),
-  );
-
-  const candidatesList = useMemo(() => {
-    const merged = new Map(initialCandidates.map((c) => [c.id, c]));
-    for (const [id, cand] of localCandidateEdits) {
-      merged.set(id, cand);
-    }
-    return [...merged.values()];
-  }, [initialCandidates, localCandidateEdits]);
-
   const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "dates"]);
   const [downloadingTarget, setDownloadingTarget] = useState<string | null>(null);
   const {
@@ -91,11 +63,12 @@ export function TaxhoaWorkspace({
   });
 
   const watched = useWatch({ control });
-  const currentCandidateId = watched.candidateId ?? taxhoa.candidateId;
-
-  const selectedCandidate = useMemo(
-    () => candidatesList.find((c) => c.id === currentCandidateId) ?? taxhoa.candidate,
-    [candidatesList, currentCandidateId, taxhoa.candidate],
+  const notifyCandidateUpdated = useCallback((msg: string) => setStatusMsg(msg), [setStatusMsg]);
+  const { candidatesList, selectedCandidate, handleCandidateUpserted } = useMergedCandidates(
+    initialCandidates,
+    watched.candidateId ?? taxhoa.candidateId,
+    taxhoa.candidate,
+    notifyCandidateUpdated,
   );
 
   const offerDateValue = watched.offerDate ?? taxhoa.offerDate;
@@ -112,18 +85,6 @@ export function TaxhoaWorkspace({
       issueDate: watched.issueDate ?? taxhoa.issueDate,
     }),
     [taxhoa, selectedCandidate, offerDateValue, watched],
-  );
-
-  const handleCandidateUpserted = useCallback(
-    (saved: CandidateDTO) => {
-      setLocalCandidateEdits((prev) => {
-        const next = new Map(prev);
-        next.set(saved.id, saved);
-        return next;
-      });
-      setStatusMsg(`Updated candidate "${saved.fullName}".`);
-    },
-    [setStatusMsg],
   );
 
   const handleReset = useCallback(() => {
@@ -161,23 +122,12 @@ export function TaxhoaWorkspace({
     setDownloadingTarget(targetKey);
     setErrorMsg(null);
     try {
-      const [{ loadBrowserAssets, loadBrowserTaxhoaFonts }, { buildTaxhoaPdf }] = await Promise.all(
-        [import("@/lib/pdf/browser-assets"), import("@/lib/pdf/taxhoa")],
-      );
-      const [assets, fonts] = await Promise.all([
-        loadBrowserAssets([...TAXHOA_ASSET_PATHS]),
-        loadBrowserTaxhoaFonts(),
-      ]);
-      const safeName = toSafeFileSegment(selectedCandidate.fullName);
-      for (const letter of targets) {
-        const doc = buildTaxhoaPdf({ letter, taxhoa: liveTaxhoa, assets, fonts });
-        doc.save(`${letter.pdfFilePrefix}${safeName}.pdf`);
-      }
-      setStatusMsg(
-        targets.length === 1
-          ? `Exported ${targets[0]?.subject ?? "letter"} PDF.`
-          : `Exported ${targets.length} TaxHoa PDFs.`,
-      );
+      const msg = await exportTaxhoaLettersPdf({
+        targets,
+        taxhoa: liveTaxhoa,
+        candidate: selectedCandidate,
+      });
+      setStatusMsg(msg);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
     } finally {
@@ -187,24 +137,13 @@ export function TaxhoaWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3 border-b pb-5 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            TaxHoa HR Letters
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Offer, Experience, and Relieving letters for{" "}
-            <strong className="font-medium text-foreground">{selectedCandidate.fullName}</strong>.
-          </p>
-        </div>
-
-        <PdfExportHeaderButton
-          count={taxhoa.letters.length}
-          loading={downloadingTarget === "all"}
-          disabled={downloadingTarget !== null || taxhoa.letters.length === 0}
-          onClick={() => exportPdfs(taxhoa.letters, "all")}
-        />
-      </div>
+      <TaxhoaHeader
+        candidateFullName={selectedCandidate.fullName}
+        letterCount={taxhoa.letters.length}
+        downloadingAll={downloadingTarget === "all"}
+        downloadingAny={downloadingTarget !== null}
+        onExportAll={() => exportPdfs(taxhoa.letters, "all")}
+      />
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
 
@@ -231,26 +170,13 @@ export function TaxhoaWorkspace({
           />
         </div>
 
-        <Card className="lg:col-span-7">
-          <CardHeader className="border-b">
-            <CardTitle className="text-lg font-semibold tracking-tight">PDF Exports</CardTitle>
-            <CardDescription>
-              Export individual HR letters for {selectedCandidate.fullName}.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="divide-y p-0">
-            {taxhoa.letters.map((letter) => (
-              <PdfExportRow
-                key={letter.id}
-                title={letter.subject}
-                subtitle={getLetterSubtitle(letter, liveTaxhoa)}
-                loading={downloadingTarget === letter.slug}
-                disabled={downloadingTarget !== null}
-                onExport={() => exportPdfs([letter], letter.slug)}
-              />
-            ))}
-          </CardContent>
-        </Card>
+        <TaxhoaExportsCard
+          letters={taxhoa.letters}
+          liveTaxhoa={liveTaxhoa}
+          candidateFullName={selectedCandidate.fullName}
+          downloadingTarget={downloadingTarget}
+          onExportLetter={(letter) => exportPdfs([letter], letter.slug)}
+        />
       </div>
     </div>
   );

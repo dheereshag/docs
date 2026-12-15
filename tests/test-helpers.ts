@@ -63,7 +63,6 @@ export const STUDIO_SCHEMA_SQL = `
     buyer TEXT NOT NULL,
     issue_date TEXT NOT NULL,
     due_date TEXT NOT NULL,
-    payment_date TEXT NOT NULL,
     due_date_iso TEXT NOT NULL,
     exchange_rate REAL NOT NULL,
     amount_inr REAL NOT NULL,

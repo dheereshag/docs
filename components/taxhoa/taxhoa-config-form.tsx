@@ -4,13 +4,13 @@ import { useMemo } from "react";
 import { Controller, type Control, type FieldErrors } from "react-hook-form";
 import {
   AlertCircleIcon,
-  Calendar03Icon,
   FloppyDiskIcon,
   RotateLeft01Icon,
   User02Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
+import { TaxhoaDatesAccordionItem } from "@/components/taxhoa/taxhoa-dates-accordion";
 import {
   Accordion,
   AccordionContent,
@@ -29,8 +29,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
-import { FieldGroup } from "@/components/ui/field";
-import { RhfDatePickerField, RhfDateRangePickerField } from "@/components/ui/rhf-fields";
 import { Spinner } from "@/components/ui/spinner";
 import { formatSalaryInr, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
@@ -157,64 +155,13 @@ export function TaxhoaConfigForm({
               </AccordionContent>
             </AccordionItem>
 
-            <AccordionItem value="dates" className="px-4">
-              <AccordionTrigger className="py-3.5 hover:no-underline">
-                <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground">
-                    <HugeiconsIcon icon={Calendar03Icon} className="size-4" />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">Employment Dates</span>
-                      {errorCounts.dates > 0 ? (
-                        <Badge variant="destructive">
-                          <HugeiconsIcon icon={AlertCircleIcon} data-icon="inline-start" />
-                          <span>
-                            {errorCounts.dates} error{errorCounts.dates > 1 ? "s" : ""}
-                          </span>
-                        </Badge>
-                      ) : null}
-                    </div>
-                    <p className="truncate text-xs font-normal text-muted-foreground">
-                      Offer {watchedDates.offerDate} &bull; {watchedDates.joiningDate} &rarr;{" "}
-                      {watchedDates.relievingDate}
-                    </p>
-                  </div>
-                </div>
-              </AccordionTrigger>
-              <AccordionContent className="pb-4">
-                <FieldGroup className="flex flex-col gap-3">
-                  <RhfDatePickerField
-                    control={control}
-                    name="offerDate"
-                    id="th-offer"
-                    label="Offer Date"
-                    required
-                  />
-
-                  <RhfDateRangePickerField
-                    control={control}
-                    fromName="joiningDate"
-                    toName="relievingDate"
-                    id="th-tenure"
-                    label="Employment Tenure (Joining → Relieving)"
-                    minDate={offerDateParsed}
-                    helperText="Joining date must be on or after the offer date."
-                    required
-                  />
-
-                  <RhfDatePickerField
-                    control={control}
-                    name="issueDate"
-                    id="th-issue"
-                    label="Letter Issue Date"
-                    minDate={relievingDateParsed}
-                    helperText="Issue date must be on or after the relieving date."
-                    required
-                  />
-                </FieldGroup>
-              </AccordionContent>
-            </AccordionItem>
+            <TaxhoaDatesAccordionItem
+              control={control}
+              errorCount={errorCounts.dates}
+              watchedDates={watchedDates}
+              offerDateParsed={offerDateParsed}
+              relievingDateParsed={relievingDateParsed}
+            />
           </Accordion>
         </CardContent>
 

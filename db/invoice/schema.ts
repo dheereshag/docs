@@ -41,7 +41,6 @@ export const invoices = sqliteTable(
     buyer: text("buyer").notNull(),
     issueDate: text("issue_date").notNull(),
     dueDate: text("due_date").notNull(),
-    paymentDate: text("payment_date").notNull(),
     dueDateIso: text("due_date_iso").notNull(),
     exchangeRate: real("exchange_rate").notNull(),
     amountInr: real("amount_inr").notNull(),

@@ -59,6 +59,14 @@ describe("jsPDF document builders", () => {
       expect(idfcText).toContain("DHEERESH AGARWAL");
       expect(idfcText).toContain("COMMONLY USED ABBREVIATIONS");
       expect(idfcText).toContain("End of the statement");
+
+      const rangedDoc = buildBankStatementPdf({
+        bank: idfc,
+        assets: idfcAssets,
+        periodRange: { fromIso: "2026-11-15", toIso: "2026-12-15" },
+      });
+      const rangedText = Buffer.from(rangedDoc.output("arraybuffer")).toString("latin1");
+      expect(rangedText).toContain("2026-11-15 TO 2026-12-15");
     }
 
     // 3. TaxHoa PDFs with embedded Inter TrueType fonts

@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { BankWorkspace } from "@/components/bank-workspace";
 import { PageSpinner } from "@/components/ui/page-loader";
-import { getCachedAllCandidates, getCachedBankBySlug } from "@/db/cached";
+import { getCachedBankBySlug } from "@/db/cached";
 
 async function BankDetailContent({
   params,
@@ -16,8 +16,7 @@ async function BankDetailContent({
   if (!bank) {
     notFound();
   }
-  const candidates = getCachedAllCandidates();
-  return <BankWorkspace bank={bank} candidates={candidates} />;
+  return <BankWorkspace bank={bank} />;
 }
 
 export default function BankDetailPage({
