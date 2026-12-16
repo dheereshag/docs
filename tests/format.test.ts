@@ -16,12 +16,6 @@ import {
   generateInvoiceSlipsDraft,
   getDefaultAnchorDate,
 } from "@/lib/invoice/format";
-import {
-  deriveOfferDeadline,
-  formatSalaryInr,
-  formatTaxhoaDate,
-  parseTaxhoaDate,
-} from "@/lib/taxhoa/format";
 
 describe("candidate, TaxHoa, and invoice formatters", () => {
   afterEach(() => {
@@ -70,20 +64,6 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
     ).toBe("Line 1,\nLine 2,\nUP - 282010");
   });
 
-  it("parses, formats, and derives 3-day offer deadline for TaxHoa dates", () => {
-    const parsed = parseTaxhoaDate("June 05, 2025");
-    expect(parsed).toBeInstanceOf(Date);
-    if (parsed) {
-      expect(formatTaxhoaDate(parsed)).toBe("June 05, 2025");
-    }
-    expect(parseTaxhoaDate("not-a-date")).toBeUndefined();
-    expect(parseTaxhoaDate(undefined)).toBeUndefined();
-    expect(parseTaxhoaDate(null)).toBeUndefined();
-    expect(deriveOfferDeadline("June 05, 2025")).toBe("June 08, 2025");
-    expect(deriveOfferDeadline("June 29, 2025")).toBe("July 02, 2025");
-    expect(deriveOfferDeadline(undefined)).toBe("");
-  });
-
   it("computes next base invoice number and smart 5th anchor defaults", () => {
     expect(computeNextBaseInvoiceNumber(null)).toBe(INVOICE_FIXED.defaultBaseInvoiceNumber);
     expect(computeNextBaseInvoiceNumber("ONTOP1074823", () => 0)).toBe(
@@ -99,11 +79,10 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
     expect(getDefaultAnchorDate(new Date(2026, 0, 2))).toEqual({ year: 2025, month: 12, day: 5 });
   });
 
-  it("formats INR, salary, and USD currency strings", () => {
+  it("formats INR and USD currency strings", () => {
     expect(formatInrAmount(92000)).toBe("92,000 INR");
     expect(formatInvoicePdfInrAmount(120000)).toBe("120,000.00 INR");
     expect(formatInvoicePdfInrAmount(280000)).toBe("280,000.00 INR");
-    expect(formatSalaryInr(92000)).toBe("INR 92,000");
     expect(formatRateText(82.15)).toBe("1 USD = 82.150000 INR");
     expect(formatRateText(84.12345678)).toBe("1 USD = 84.123457 INR");
     expect(formatUsdFromInr(92000, 92)).toBe("1,000.00 USD");

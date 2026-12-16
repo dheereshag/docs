@@ -1,3 +1,18 @@
+export const PDF_SVG_RASTER_WIDTH = 480;
+
+export function computeSvgRasterDimensions(
+  naturalWidth: number,
+  naturalHeight: number,
+  targetWidth: number = PDF_SVG_RASTER_WIDTH,
+): { width: number; height: number } {
+  const safeWidth = naturalWidth > 0 ? naturalWidth : 200;
+  const safeHeight = naturalHeight > 0 ? naturalHeight : 50;
+  return {
+    width: targetWidth,
+    height: Math.max(1, Math.round(targetWidth * (safeHeight / safeWidth))),
+  };
+}
+
 export interface ResolvedImageAsset {
   dataUrl: string;
   format: "PNG" | "JPEG";

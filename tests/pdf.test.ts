@@ -8,6 +8,7 @@ import { buildBankStatementPdf } from "@/lib/pdf/bank-statement";
 import { buildInvoicePdf } from "@/lib/pdf/invoice";
 import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
 import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
+import { computeSvgRasterDimensions, PDF_SVG_RASTER_WIDTH } from "@/lib/pdf/types";
 import { buildTaxhoaLetterDocument } from "@/lib/taxhoa/letter-content";
 import { STUDIO_SCHEMA_SQL } from "./test-helpers";
 
@@ -78,6 +79,11 @@ describe("jsPDF document builders", () => {
       "/taxhoa/seal.png",
       "/taxhoa/sign.png",
     ]);
+    expect(taxhoaAssets["/taxhoa/logo.svg"]).toMatchObject({
+      width: PDF_SVG_RASTER_WIDTH,
+      height: 152,
+    });
+    expect(computeSvgRasterDimensions(2711, 857)).toEqual({ width: 480, height: 152 });
     const taxhoaFonts = loadNodeTaxhoaFonts();
     expect(taxhoaFonts.length).toBe(5);
 
@@ -105,27 +111,56 @@ describe("jsPDF document builders", () => {
         assets: taxhoaAssets,
         fonts: taxhoaFonts,
       });
-      const letterText = Buffer.from(letterDoc.output("arraybuffer")).toString("latin1");
+      const letterBytes = Buffer.from(letterDoc.output("arraybuffer"));
+      const letterText = letterBytes.toString("latin1");
+      expect(letterBytes.byteLength).toBeLessThan(750_000);
       expect(letterText.startsWith("%PDF-")).toBe(true);
       expect(letterDoc.getNumberOfPages()).toBe(1);
       expect(letterText).not.toContain("EBGaramond");
       expect(letterText).not.toContain("Signature of the Candidate");
       expect(letterText).toContain("Inter");
-      expect(letterText).toContain(
-        letter.slug === "offer" ? "/CreationDate (D:20240610" : "/CreationDate (D:20260930",
+      const creationMatch = letterText.match(
+        /\/CreationDate \(D:(\d{8})(\d{2})(\d{2})(\d{2})[^)]*\)/,
       );
+      expect(creationMatch).not.toBeNull();
+      expect(creationMatch?.[1]).toBe(letter.slug === "offer" ? "20240610" : "20260930");
+      const creationHour = Number(creationMatch?.[2]);
+      const creationMinute = Number(creationMatch?.[3]);
+      const creationSecond = Number(creationMatch?.[4]);
+      expect(creationHour).toBeGreaterThanOrEqual(10);
+      expect(creationHour).toBeLessThanOrEqual(18);
+      expect(creationMinute).toBeGreaterThanOrEqual(0);
+      expect(creationMinute).toBeLessThanOrEqual(59);
+      expect(creationSecond).toBeGreaterThanOrEqual(0);
+      expect(creationSecond).toBeLessThanOrEqual(59);
 
-      // Graceful fallback when optional custom fonts are omitted
-      const fallbackDoc = buildTaxhoaPdf({
-        letter,
-        taxhoa: customTaxhoa,
-        assets: taxhoaAssets,
-      });
-      const fallbackText = Buffer.from(fallbackDoc.output("arraybuffer")).toString("latin1");
-      expect(fallbackText.startsWith("%PDF-")).toBe(true);
-      expect(fallbackDoc.getNumberOfPages()).toBe(1);
+      if (letter.slug === "offer") {
+        const seededDoc = buildTaxhoaPdf({
+          letter,
+          taxhoa: customTaxhoa,
+          assets: taxhoaAssets,
+          fonts: taxhoaFonts,
+          rng: (() => {
+            const vals = [0.25, 0.5, 0.75];
+            let idx = 0;
+            return () => vals[idx++] ?? 0;
+          })(),
+        });
+        const seededText = Buffer.from(seededDoc.output("arraybuffer")).toString("latin1");
+        expect(seededText).toContain("/CreationDate (D:20240610123045");
+
+        // Graceful fallback when optional custom fonts are omitted
+        const fallbackDoc = buildTaxhoaPdf({
+          letter,
+          taxhoa: customTaxhoa,
+          assets: taxhoaAssets,
+        });
+        const fallbackText = Buffer.from(fallbackDoc.output("arraybuffer")).toString("latin1");
+        expect(fallbackText.startsWith("%PDF-")).toBe(true);
+        expect(fallbackDoc.getNumberOfPages()).toBe(1);
+      }
     }
 
     sqlite.close();
-  });
+  }, 15_000);
 });

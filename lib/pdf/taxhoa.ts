@@ -15,7 +15,7 @@ import {
   TAXHOA_CONTENT_TOP,
   TAXHOA_LAYOUT as L,
 } from "@/lib/taxhoa/letter-content";
-import { parseTaxhoaDate } from "@/lib/taxhoa/format";
+import { parseTaxhoaDate, pickWorkingHoursCreationDate } from "@/lib/taxhoa/format";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { PdfAssetMap, PdfFontMap } from "./types";
 
@@ -24,9 +24,10 @@ export function buildTaxhoaPdf(params: {
   taxhoa: TaxhoaSettingsDTO;
   assets: PdfAssetMap;
   fonts?: PdfFontMap;
+  rng?: () => number;
 }): jsPDF {
-  const { letter, taxhoa, assets, fonts: customFonts } = params;
-  const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" });
+  const { letter, taxhoa, assets, fonts: customFonts, rng } = params;
+  const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
   const fonts = registerTaxhoaFonts(doc, customFonts);
   const model = buildTaxhoaLetterDocument(letter, taxhoa);
   const { marginX, page, gap } = L;
@@ -41,16 +42,7 @@ export function buildTaxhoaPdf(params: {
 
   const targetDateStr = letter.slug === "offer" ? taxhoa.offerReleaseDate : taxhoa.issueDate;
   const parsedCreation = parseTaxhoaDate(targetDateStr) ?? new Date(letter.metadataDateIso);
-  doc.setCreationDate(
-    new Date(
-      parsedCreation.getFullYear(),
-      parsedCreation.getMonth(),
-      parsedCreation.getDate(),
-      14,
-      30,
-      0,
-    ),
-  );
+  doc.setCreationDate(pickWorkingHoursCreationDate(parsedCreation, rng));
 
   drawTaxhoaHeaderAndFooter({ doc, fonts, taxhoa, headerDate: model.headerDate, assets });
 

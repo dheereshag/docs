@@ -1,7 +1,13 @@
 "use client";
 
 import { TAXHOA_FONT_DESCRIPTORS } from "./taxhoa-fonts";
-import type { PdfAssetMap, PdfFontMap, RegisteredFontAsset, ResolvedImageAsset } from "./types";
+import {
+  computeSvgRasterDimensions,
+  type PdfAssetMap,
+  type PdfFontMap,
+  type RegisteredFontAsset,
+  type ResolvedImageAsset,
+} from "./types";
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -24,14 +30,14 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
 
 async function rasterizeSvgAsset(url: string): Promise<ResolvedImageAsset> {
   const img = await loadImageElement(url);
-  const scale = 3;
-  const width = (img.naturalWidth || 200) * scale;
-  const height = (img.naturalHeight || 50) * scale;
+  const { width, height } = computeSvgRasterDimensions(img.naturalWidth, img.naturalHeight);
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
   if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, width, height);
   }
   return {

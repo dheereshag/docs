@@ -2,7 +2,12 @@ import fs from "node:fs";
 import path from "node:path";
 import { Resvg } from "@resvg/resvg-js";
 import { TAXHOA_FONT_DESCRIPTORS } from "./taxhoa-fonts";
-import type { PdfAssetMap, PdfFontMap, ResolvedImageAsset } from "./types";
+import {
+  PDF_SVG_RASTER_WIDTH,
+  type PdfAssetMap,
+  type PdfFontMap,
+  type ResolvedImageAsset,
+} from "./types";
 
 function readImageDimensionsFromPng(buffer: Buffer): { width: number; height: number } {
   if (buffer.length >= 24 && buffer.toString("ascii", 1, 4) === "PNG") {
@@ -49,7 +54,7 @@ export function loadNodeImageAsset(publicRelativePath: string): ResolvedImageAss
   if (ext === ".svg") {
     const svgText = fs.readFileSync(fullPath, "utf8");
     const resvg = new Resvg(svgText, {
-      fitTo: { mode: "width", value: 480 },
+      fitTo: { mode: "width", value: PDF_SVG_RASTER_WIDTH },
     });
     const rendered = resvg.render();
     const pngBuffer = Buffer.from(rendered.asPng());

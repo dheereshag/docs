@@ -33,3 +33,20 @@ export function deriveOfferDeadline(offerDateStr: string | null | undefined): st
   }
   return formatTaxhoaDate(addDays(parsed, TAXHOA_OFFER_DEADLINE_DAYS));
 }
+
+export function pickWorkingHoursCreationDate(
+  baseDate: Date,
+  rng: () => number = Math.random,
+): Date {
+  const hour = Math.min(18, 10 + Math.floor(rng() * 9));
+  const minute = Math.min(59, Math.floor(rng() * 60));
+  const second = Math.min(59, Math.floor(rng() * 60));
+  return new Date(
+    baseDate.getFullYear(),
+    baseDate.getMonth(),
+    baseDate.getDate(),
+    hour,
+    minute,
+    second,
+  );
+}
