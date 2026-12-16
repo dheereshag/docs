@@ -67,7 +67,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
 
     const taxhoa = getTaxhoaData(db);
     expect(taxhoa.candidateId).toBe(cand?.id);
-    expect(taxhoa.offerDate).toBe("June 05, 2025");
+    expect(taxhoa.offerReleaseDate).toBe("June 05, 2025");
     expect(taxhoa.offerDeadline).toBe("June 08, 2025");
     expect(taxhoa.formattedSalaryInr).toBe("INR 92,000");
     expect(taxhoa.benefits).toHaveLength(4);

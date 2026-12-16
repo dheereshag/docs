@@ -15,6 +15,7 @@ import {
   TAXHOA_CONTENT_TOP,
   TAXHOA_LAYOUT as L,
 } from "@/lib/taxhoa/letter-content";
+import { parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { PdfAssetMap, PdfFontMap } from "./types";
 
@@ -37,6 +38,19 @@ export function buildTaxhoaPdf(params: {
     creator: taxhoa.pdfCreator,
     subject: letter.subject,
   });
+
+  const targetDateStr = letter.slug === "offer" ? taxhoa.offerReleaseDate : taxhoa.issueDate;
+  const parsedCreation = parseTaxhoaDate(targetDateStr) ?? new Date(letter.metadataDateIso);
+  doc.setCreationDate(
+    new Date(
+      parsedCreation.getFullYear(),
+      parsedCreation.getMonth(),
+      parsedCreation.getDate(),
+      14,
+      30,
+      0,
+    ),
+  );
 
   drawTaxhoaHeaderAndFooter({ doc, fonts, taxhoa, headerDate: model.headerDate, assets });
 
@@ -121,7 +135,7 @@ export function buildTaxhoaPdf(params: {
   drawTaxhoaTextLine(doc, model.closing, marginX, top, L.body.lineHeight);
   top += L.body.lineHeight + L.signature.topGap;
 
-  drawTaxhoaSignatoryBlock({ doc, fonts, taxhoa, assets, top, dual: model.dualSignatory });
+  drawTaxhoaSignatoryBlock({ doc, fonts, taxhoa, assets, top });
 
   return doc;
 }

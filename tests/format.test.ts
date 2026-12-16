@@ -77,8 +77,11 @@ describe("candidate, TaxHoa, and invoice formatters", () => {
       expect(formatTaxhoaDate(parsed)).toBe("June 05, 2025");
     }
     expect(parseTaxhoaDate("not-a-date")).toBeUndefined();
+    expect(parseTaxhoaDate(undefined)).toBeUndefined();
+    expect(parseTaxhoaDate(null)).toBeUndefined();
     expect(deriveOfferDeadline("June 05, 2025")).toBe("June 08, 2025");
     expect(deriveOfferDeadline("June 29, 2025")).toBe("July 02, 2025");
+    expect(deriveOfferDeadline(undefined)).toBe("");
   });
 
   it("computes next base invoice number and smart 5th anchor defaults", () => {

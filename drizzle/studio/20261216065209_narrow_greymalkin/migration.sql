@@ -1,0 +1,1 @@
+ALTER TABLE `taxhoa_settings` ADD `offer_joining_date` text DEFAULT 'June 09, 2025' NOT NULL;

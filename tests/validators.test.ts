@@ -115,37 +115,40 @@ describe("Zod 4 validation schemas", () => {
       taxhoaSettingsSchema.safeParse({
         id: 1,
         candidateId: 1,
-        offerDate: "June 05, 2025",
-        joiningDate: "June 09, 2025",
-        relievingDate: "September 30, 2026",
+        offerReleaseDate: "June 10, 2024",
+        offerCompensationInr: 75000,
+        joiningDate: "August 20, 2024",
+        relievingDate: "May 05, 2025",
         issueDate: "September 30, 2026",
       }).success,
     ).toBe(true);
 
-    const badJoining = taxhoaSettingsSchema.safeParse({
+    const invalidDate = taxhoaSettingsSchema.safeParse({
       id: 1,
       candidateId: 1,
-      offerDate: "June 10, 2025",
+      offerReleaseDate: "not-a-date",
+      offerCompensationInr: 75000,
       joiningDate: "June 05, 2025",
       relievingDate: "September 30, 2026",
       issueDate: "September 30, 2026",
     });
-    expect(badJoining.success).toBe(false);
-    if (!badJoining.success) {
-      expect(badJoining.error.issues[0]?.path).toEqual(["joiningDate"]);
+    expect(invalidDate.success).toBe(false);
+    if (!invalidDate.success) {
+      expect(invalidDate.error.issues[0]?.path).toEqual(["offerReleaseDate"]);
     }
 
-    const badIssue = taxhoaSettingsSchema.safeParse({
+    const lowSalary = taxhoaSettingsSchema.safeParse({
       id: 1,
       candidateId: 1,
-      offerDate: "June 05, 2025",
+      offerReleaseDate: "June 05, 2025",
+      offerCompensationInr: 500,
       joiningDate: "June 09, 2025",
       relievingDate: "September 30, 2026",
       issueDate: "September 15, 2026",
     });
-    expect(badIssue.success).toBe(false);
-    if (!badIssue.success) {
-      expect(badIssue.error.issues[0]?.path).toEqual(["issueDate"]);
+    expect(lowSalary.success).toBe(false);
+    if (!lowSalary.success) {
+      expect(lowSalary.error.issues[0]?.path).toEqual(["offerCompensationInr"]);
     }
   });
 });

@@ -54,7 +54,8 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
     expect(updatedPrimary.ok).toBe(true);
 
     expect(getTaxhoaData().candidate.fullName).toBe("Jane Candidate");
-    expect(getTaxhoaData().formattedSalaryInr).toBe("INR 1,20,000");
+    expect(getTaxhoaData().candidate.monthlyCompensationInr).toBe(120000);
+    expect(getTaxhoaData().formattedSalaryInr).toBe("INR 92,000");
     expect(getInvoicesData().settings.candidate.fullName).toBe("Jane Candidate");
     expect(getBankBySlug("idbi")?.candidate.fullName).toBe("Jane Candidate");
 
@@ -145,30 +146,27 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
     fetchSpy.mockRestore();
   });
 
-  it("validates chronological dates and derives 3-day offer deadline in TaxHoa settings", async () => {
+  it("decouples offer dates from relieving tenure and derives 3-day offer deadline in TaxHoa settings", async () => {
     const initial = getTaxhoaData();
     expect((await updateTaxhoaSettingsAction({ ...initial, joiningDate: "  " })).ok).toBe(false);
-    expect(
-      (
-        await updateTaxhoaSettingsAction({
-          ...initial,
-          offerDate: "August 01, 2025",
-          joiningDate: "July 01, 2025",
-        })
-      ).ok,
-    ).toBe(false);
     expect((await updateTaxhoaSettingsAction({ ...initial, candidateId: 999999 })).ok).toBe(false);
 
     const saved = await updateTaxhoaSettingsAction({
       ...initial,
-      offerDate: "June 10, 2025",
-      joiningDate: "July 01, 2025",
+      offerReleaseDate: "June 10, 2024",
+      offerCompensationInr: 72000,
+      joiningDate: "August 20, 2024",
+      relievingDate: "May 05, 2025",
     });
     expect(saved).toEqual({ ok: true });
 
     const after = getTaxhoaData();
-    expect(after.joiningDate).toBe("July 01, 2025");
-    expect(after.offerDeadline).toBe("June 13, 2025");
+    expect(after.offerReleaseDate).toBe("June 10, 2024");
+    expect(after.offerDeadline).toBe("June 13, 2024");
+    expect(after.joiningDate).toBe("August 20, 2024");
+    expect(after.relievingDate).toBe("May 05, 2025");
+    expect(after.offerCompensationInr).toBe(72000);
+    expect(after.formattedSalaryInr).toBe("INR 72,000");
     expect(after.companyShort).toBe(initial.companyShort);
   });
 });

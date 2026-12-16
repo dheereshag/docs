@@ -11,7 +11,8 @@ export function formatTaxhoaDate(date: Date): string {
   return format(date, TAXHOA_DATE_FORMAT);
 }
 
-export function parseTaxhoaDate(raw: string): Date | undefined {
+export function parseTaxhoaDate(raw: string | null | undefined): Date | undefined {
+  if (typeof raw !== "string") return undefined;
   const trimmed = raw.trim().replace(/\s+/g, " ");
   if (!trimmed) return undefined;
 
@@ -24,10 +25,11 @@ export function parseTaxhoaDate(raw: string): Date | undefined {
   return undefined;
 }
 
-export function deriveOfferDeadline(offerDateStr: string): string {
-  const parsed = parseTaxhoaDate(offerDateStr);
+export function deriveOfferDeadline(offerDateStr: string | null | undefined): string {
+  const safeDate = typeof offerDateStr === "string" ? offerDateStr : "";
+  const parsed = parseTaxhoaDate(safeDate);
   if (!parsed) {
-    return offerDateStr;
+    return safeDate;
   }
   return formatTaxhoaDate(addDays(parsed, TAXHOA_OFFER_DEADLINE_DAYS));
 }

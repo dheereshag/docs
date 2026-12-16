@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { addMonths } from "date-fns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
@@ -9,27 +10,20 @@ import {
   TaxhoaConfigForm,
   type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-config-form";
+import {
+  buildLiveTaxhoaSettings,
+  exportTaxhoaLettersPdf,
+  toTaxhoaDefaultValues,
+} from "@/components/taxhoa/taxhoa-export";
 import { TaxhoaExportsCard } from "@/components/taxhoa/taxhoa-exports-card";
 import { TaxhoaHeader } from "@/components/taxhoa/taxhoa-header";
 import { StatusBanner } from "@/components/ui/status-banner";
-import { exportTaxhoaLettersPdf } from "@/components/taxhoa/taxhoa-export";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useMergedCandidates } from "@/lib/hooks/use-merged-candidates";
-import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
+import { formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
-
-function toDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
-  return {
-    id: taxhoa.id,
-    candidateId: taxhoa.candidateId,
-    offerDate: taxhoa.offerDate,
-    joiningDate: taxhoa.joiningDate,
-    relievingDate: taxhoa.relievingDate,
-    issueDate: taxhoa.issueDate,
-  };
-}
 
 export function TaxhoaWorkspace({
   taxhoa,
@@ -38,7 +32,11 @@ export function TaxhoaWorkspace({
   taxhoa: TaxhoaSettingsDTO;
   candidates: CandidateDTO[];
 }): React.JSX.Element {
-  const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>(["candidate", "dates"]);
+  const [openSections, setOpenSections] = useState<TaxhoaSectionKey[]>([
+    "candidate",
+    "offer",
+    "tenure",
+  ]);
   const [downloadingTarget, setDownloadingTarget] = useState<string | null>(null);
   const {
     pending: saving,
@@ -54,10 +52,12 @@ export function TaxhoaWorkspace({
     control,
     handleSubmit,
     reset,
+    setValue,
+    getValues,
     formState: { isDirty, errors },
   } = useForm<TaxhoaSettingsFormValues>({
     resolver: zodResolver(taxhoaSettingsSchema),
-    defaultValues: toDefaultValues(taxhoa),
+    defaultValues: toTaxhoaDefaultValues(taxhoa),
     mode: "onSubmit",
     reValidateMode: "onSubmit",
   });
@@ -71,20 +71,9 @@ export function TaxhoaWorkspace({
     notifyCandidateUpdated,
   );
 
-  const offerDateValue = watched.offerDate ?? taxhoa.offerDate;
-  const liveTaxhoa = useMemo<TaxhoaSettingsDTO>(
-    () => ({
-      ...taxhoa,
-      candidateId: selectedCandidate.id,
-      candidate: selectedCandidate,
-      formattedSalaryInr: formatSalaryInr(selectedCandidate.monthlyCompensationInr),
-      offerDate: offerDateValue,
-      offerDeadline: deriveOfferDeadline(offerDateValue),
-      joiningDate: watched.joiningDate ?? taxhoa.joiningDate,
-      relievingDate: watched.relievingDate ?? taxhoa.relievingDate,
-      issueDate: watched.issueDate ?? taxhoa.issueDate,
-    }),
-    [taxhoa, selectedCandidate, offerDateValue, watched],
+  const liveTaxhoa = useMemo(
+    () => buildLiveTaxhoaSettings({ taxhoa, selectedCandidate, watched }),
+    [taxhoa, selectedCandidate, watched],
   );
 
   const handleReset = useCallback(() => {
@@ -92,6 +81,14 @@ export function TaxhoaWorkspace({
     clearMessages();
     setStatusMsg("Reverted unsaved changes.");
   }, [reset, clearMessages, setStatusMsg]);
+
+  const handleApplyTenureMonths = useCallback(
+    (months: number) => {
+      const start = parseTaxhoaDate(getValues("joiningDate")) ?? new Date();
+      setValue("relievingDate", formatTaxhoaDate(addMonths(start, months)), { shouldDirty: true });
+    },
+    [getValues, setValue],
+  );
 
   async function onSubmit(values: TaxhoaSettingsFormValues): Promise<void> {
     clearMessages();
@@ -152,8 +149,9 @@ export function TaxhoaWorkspace({
           <TaxhoaConfigForm
             control={control}
             errors={errors}
-            watchedDates={{
-              offerDate: liveTaxhoa.offerDate,
+            watchedSummary={{
+              offerReleaseDate: liveTaxhoa.offerReleaseDate,
+              formattedSalaryInr: liveTaxhoa.formattedSalaryInr,
               joiningDate: liveTaxhoa.joiningDate,
               relievingDate: liveTaxhoa.relievingDate,
               issueDate: liveTaxhoa.issueDate,
@@ -165,6 +163,7 @@ export function TaxhoaWorkspace({
             openSections={openSections}
             onChangeOpenSections={setOpenSections}
             onCandidateUpserted={handleCandidateUpserted}
+            onApplyTenureMonths={handleApplyTenureMonths}
             onReset={handleReset}
             onSubmit={handleSubmit(onSubmit, onInvalid)}
           />

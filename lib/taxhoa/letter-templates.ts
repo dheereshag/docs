@@ -53,7 +53,7 @@ export function buildOfferLetterBlocks(
     para(
       [
         {
-          text: "Please confirm your acceptance of this offer by signing below and returning a signed copy on or before ",
+          text: "Please confirm your acceptance of this offer on or before ",
         },
         { text: taxhoa.offerDeadline, bold: true },
         { text: ". We look forward to working with you." },

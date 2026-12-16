@@ -11,6 +11,7 @@ import {
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateSelector } from "@/components/candidates/candidate-selector";
 import { TaxhoaDatesAccordionItem } from "@/components/taxhoa/taxhoa-dates-accordion";
+import { TaxhoaOfferAccordionItem } from "@/components/taxhoa/taxhoa-offer-accordion";
 import {
   Accordion,
   AccordionContent,
@@ -30,24 +31,25 @@ import {
 } from "@/components/ui/card";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { Spinner } from "@/components/ui/spinner";
-import { formatSalaryInr, parseTaxhoaDate } from "@/lib/taxhoa/format";
+import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
-export type TaxhoaSectionKey = "candidate" | "dates";
+export type TaxhoaSectionKey = "candidate" | "offer" | "tenure";
 
 export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
   candidateId: "candidate",
-  offerDate: "dates",
-  joiningDate: "dates",
-  relievingDate: "dates",
-  issueDate: "dates",
+  offerReleaseDate: "offer",
+  offerCompensationInr: "offer",
+  joiningDate: "tenure",
+  relievingDate: "tenure",
+  issueDate: "tenure",
 };
 
 export function TaxhoaConfigForm({
   control,
   errors,
-  watchedDates,
+  watchedSummary,
   candidates,
   selectedCandidate,
   isDirty,
@@ -55,13 +57,15 @@ export function TaxhoaConfigForm({
   openSections,
   onChangeOpenSections,
   onCandidateUpserted,
+  onApplyTenureMonths,
   onReset,
   onSubmit,
 }: {
   control: Control<TaxhoaSettingsFormValues>;
   errors: FieldErrors<TaxhoaSettingsFormValues>;
-  watchedDates: {
-    offerDate: string;
+  watchedSummary: {
+    offerReleaseDate: string;
+    formattedSalaryInr: string;
     joiningDate: string;
     relievingDate: string;
     issueDate: string;
@@ -73,13 +77,15 @@ export function TaxhoaConfigForm({
   openSections: TaxhoaSectionKey[];
   onChangeOpenSections: (sections: TaxhoaSectionKey[]) => void;
   onCandidateUpserted: (candidate: CandidateDTO) => void;
+  onApplyTenureMonths: (months: number) => void;
   onReset: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }): React.JSX.Element {
   const errorCounts = useMemo(() => {
     const counts: Record<TaxhoaSectionKey, number> = {
       candidate: 0,
-      dates: 0,
+      offer: 0,
+      tenure: 0,
     };
     for (const key of Object.keys(errors)) {
       const section = TAXHOA_FIELD_TO_SECTION[key];
@@ -87,9 +93,6 @@ export function TaxhoaConfigForm({
     }
     return counts;
   }, [errors]);
-
-  const offerDateParsed = parseTaxhoaDate(watchedDates.offerDate);
-  const relievingDateParsed = parseTaxhoaDate(watchedDates.relievingDate);
 
   return (
     <Card>
@@ -155,12 +158,17 @@ export function TaxhoaConfigForm({
               </AccordionContent>
             </AccordionItem>
 
+            <TaxhoaOfferAccordionItem
+              control={control}
+              errorCount={errorCounts.offer}
+              summaryText={`${watchedSummary.offerReleaseDate} • Joins ${watchedSummary.joiningDate} • ${watchedSummary.formattedSalaryInr}`}
+            />
+
             <TaxhoaDatesAccordionItem
               control={control}
-              errorCount={errorCounts.dates}
-              watchedDates={watchedDates}
-              offerDateParsed={offerDateParsed}
-              relievingDateParsed={relievingDateParsed}
+              errorCount={errorCounts.tenure}
+              watchedDates={watchedSummary}
+              onApplyTenureMonths={onApplyTenureMonths}
             />
           </Accordion>
         </CardContent>

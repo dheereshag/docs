@@ -6,12 +6,12 @@ import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 
 function getLetterSubtitle(letter: TaxhoaLetterDTO, taxhoa: TaxhoaSettingsDTO): string {
   if (letter.slug === "offer") {
-    return `Offer dated ${taxhoa.offerDate}`;
+    return `Released ${taxhoa.offerReleaseDate} \u2022 Accept by ${taxhoa.offerDeadline} \u2022 ${taxhoa.formattedSalaryInr}`;
   }
   if (letter.slug === "experience") {
     return `Issued ${taxhoa.issueDate}`;
   }
-  return `Relieved ${taxhoa.relievingDate}`;
+  return `Relieved ${taxhoa.relievingDate} \u2022 Issued ${taxhoa.issueDate}`;
 }
 
 export function TaxhoaExportsCard({

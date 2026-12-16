@@ -31,12 +31,10 @@ export const TAXHOA_LAYOUT = {
     topGap: 8,
     seal: { width: 54, height: 54 },
     sign: { width: 42 * (128 / 94), height: 42 },
-    candidateSign: { width: 42 * (1101 / 682), height: 42 },
     imageGap: 10,
     nameGap: 10,
     name: { fontSize: 10.5, lineHeight: 14 },
     meta: { fontSize: 9, lineHeight: 13 },
-    candidateColumnWidth: 150,
   },
 } as const;
 
@@ -75,7 +73,6 @@ export interface TaxhoaLetterDocument {
   salutation: string;
   blocks: TaxhoaDocumentBlock[];
   closing: string;
-  dualSignatory: boolean;
 }
 
 export function buildTaxhoaLetterDocument(
@@ -83,7 +80,7 @@ export function buildTaxhoaLetterDocument(
   taxhoa: TaxhoaSettingsDTO,
 ): TaxhoaLetterDocument {
   const { candidate } = taxhoa;
-  const headerDate = letter.slug === "offer" ? taxhoa.offerDate : taxhoa.issueDate;
+  const headerDate = letter.slug === "offer" ? taxhoa.offerReleaseDate : taxhoa.issueDate;
   const { body, bodyRelaxed, gap } = TAXHOA_LAYOUT;
 
   if (letter.slug === "offer") {
@@ -103,7 +100,6 @@ export function buildTaxhoaLetterDocument(
       salutation: `Dear ${candidate.firstName},`,
       blocks: buildOfferLetterBlocks(taxhoa, { body, gap }),
       closing: "Sincerely,",
-      dualSignatory: true,
     };
   }
 
@@ -117,6 +113,5 @@ export function buildTaxhoaLetterDocument(
         ? buildExperienceLetterBlocks(taxhoa, { bodyRelaxed, gap })
         : buildRelievingLetterBlocks(taxhoa, { bodyRelaxed, gap }),
     closing: "Sincerely,",
-    dualSignatory: false,
   };
 }

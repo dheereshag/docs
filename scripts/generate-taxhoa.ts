@@ -7,12 +7,7 @@ import { writePdfToOutput } from "./utils";
 export function runGenerateTaxhoa(): void {
   const taxhoa = getTaxhoaData();
   const safeName = toSafeFileSegment(taxhoa.candidate.fullName);
-  const assets = loadNodeAssets([
-    "/taxhoa/logo.svg",
-    "/taxhoa/seal.png",
-    "/taxhoa/sign.png",
-    "/taxhoa/candidate-sign.png",
-  ]);
+  const assets = loadNodeAssets(["/taxhoa/logo.svg", "/taxhoa/seal.png", "/taxhoa/sign.png"]);
   const fonts = loadNodeTaxhoaFonts();
 
   for (const letter of taxhoa.letters) {

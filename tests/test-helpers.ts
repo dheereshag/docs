@@ -102,7 +102,8 @@ export const STUDIO_SCHEMA_SQL = `
   CREATE TABLE taxhoa_settings (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
-    offer_date TEXT NOT NULL,
+    offer_release_date TEXT NOT NULL DEFAULT 'June 05, 2025',
+    offer_compensation_inr INTEGER NOT NULL DEFAULT 92000,
     joining_date TEXT NOT NULL,
     relieving_date TEXT NOT NULL,
     issue_date TEXT NOT NULL

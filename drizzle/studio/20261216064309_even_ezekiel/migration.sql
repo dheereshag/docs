@@ -1,0 +1,2 @@
+ALTER TABLE `taxhoa_settings` ADD `offer_release_date` text DEFAULT 'June 05, 2025' NOT NULL;--> statement-breakpoint
+ALTER TABLE `taxhoa_settings` ADD `offer_compensation_inr` integer DEFAULT 92000 NOT NULL;

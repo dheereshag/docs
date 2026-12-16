@@ -77,18 +77,31 @@ describe("jsPDF document builders", () => {
       "/taxhoa/logo.svg",
       "/taxhoa/seal.png",
       "/taxhoa/sign.png",
-      "/taxhoa/candidate-sign.png",
     ]);
     const taxhoaFonts = loadNodeTaxhoaFonts();
     expect(taxhoaFonts.length).toBe(5);
 
     for (const letter of taxhoa.letters) {
-      const model = buildTaxhoaLetterDocument(letter, taxhoa);
+      const customTaxhoa = {
+        ...taxhoa,
+        offerReleaseDate: "June 10, 2024",
+        offerDeadline: "June 13, 2024",
+        joiningDate: "August 20, 2024",
+        offerCompensationInr: 75000,
+        formattedSalaryInr: "INR 75,000",
+      };
+      const model = buildTaxhoaLetterDocument(letter, customTaxhoa);
       expect(model.blocks.length).toBeGreaterThanOrEqual(3);
+      if (letter.slug === "offer") {
+        expect(model.headerDate).toBe("June 10, 2024");
+        expect(JSON.stringify(model.blocks)).toContain("June 13, 2024");
+        expect(JSON.stringify(model.blocks)).toContain("August 20, 2024");
+        expect(JSON.stringify(model.blocks)).not.toContain("by signing below");
+      }
 
       const letterDoc = buildTaxhoaPdf({
         letter,
-        taxhoa,
+        taxhoa: customTaxhoa,
         assets: taxhoaAssets,
         fonts: taxhoaFonts,
       });
@@ -96,12 +109,16 @@ describe("jsPDF document builders", () => {
       expect(letterText.startsWith("%PDF-")).toBe(true);
       expect(letterDoc.getNumberOfPages()).toBe(1);
       expect(letterText).not.toContain("EBGaramond");
+      expect(letterText).not.toContain("Signature of the Candidate");
       expect(letterText).toContain("Inter");
+      expect(letterText).toContain(
+        letter.slug === "offer" ? "/CreationDate (D:20240610" : "/CreationDate (D:20260930",
+      );
 
       // Graceful fallback when optional custom fonts are omitted
       const fallbackDoc = buildTaxhoaPdf({
         letter,
-        taxhoa,
+        taxhoa: customTaxhoa,
         assets: taxhoaAssets,
       });
       const fallbackText = Buffer.from(fallbackDoc.output("arraybuffer")).toString("latin1");

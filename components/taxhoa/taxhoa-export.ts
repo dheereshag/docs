@@ -1,13 +1,49 @@
 import { toSafeFileSegment } from "@/lib/candidates/format";
+import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
-const TAXHOA_ASSET_PATHS = [
-  "/taxhoa/logo.svg",
-  "/taxhoa/seal.png",
-  "/taxhoa/sign.png",
-  "/taxhoa/candidate-sign.png",
-] as const;
+const TAXHOA_ASSET_PATHS = ["/taxhoa/logo.svg", "/taxhoa/seal.png", "/taxhoa/sign.png"] as const;
+
+export function toTaxhoaDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
+  return {
+    id: taxhoa.id,
+    candidateId: taxhoa.candidateId,
+    offerReleaseDate: taxhoa.offerReleaseDate,
+    offerCompensationInr: taxhoa.offerCompensationInr,
+    joiningDate: taxhoa.joiningDate,
+    relievingDate: taxhoa.relievingDate,
+    issueDate: taxhoa.issueDate,
+  };
+}
+
+export function buildLiveTaxhoaSettings(params: {
+  taxhoa: TaxhoaSettingsDTO;
+  selectedCandidate: CandidateDTO;
+  watched: Partial<TaxhoaSettingsFormValues>;
+}): TaxhoaSettingsDTO {
+  const { taxhoa, selectedCandidate, watched } = params;
+  const offerReleaseDate = watched.offerReleaseDate ?? taxhoa.offerReleaseDate;
+  const offerCompensationInr =
+    typeof watched.offerCompensationInr === "number" &&
+    Number.isFinite(watched.offerCompensationInr)
+      ? watched.offerCompensationInr
+      : taxhoa.offerCompensationInr;
+
+  return {
+    ...taxhoa,
+    candidateId: selectedCandidate.id,
+    candidate: selectedCandidate,
+    formattedSalaryInr: formatSalaryInr(offerCompensationInr),
+    offerReleaseDate,
+    offerCompensationInr,
+    offerDeadline: deriveOfferDeadline(offerReleaseDate),
+    joiningDate: watched.joiningDate ?? taxhoa.joiningDate,
+    relievingDate: watched.relievingDate ?? taxhoa.relievingDate,
+    issueDate: watched.issueDate ?? taxhoa.issueDate,
+  };
+}
 
 export async function exportTaxhoaLettersPdf(params: {
   targets: TaxhoaLetterDTO[];

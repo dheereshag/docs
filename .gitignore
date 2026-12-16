@@ -40,8 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# sqlite & generated pdf outputs
-/data/*.db
+# sqlite wal/shm & generated pdf outputs
 /data/*.db-*
 /output/
 

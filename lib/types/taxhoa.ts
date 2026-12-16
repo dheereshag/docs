@@ -19,7 +19,8 @@ export interface TaxhoaSettingsDTO {
   founderName: string;
   founderTitle: string;
   formattedSalaryInr: string;
-  offerDate: string;
+  offerReleaseDate: string;
+  offerCompensationInr: number;
   offerDeadline: string;
   joiningDate: string;
   relievingDate: string;

@@ -24,7 +24,8 @@ export function seedTaxhoaDatabase(
     .insert(taxhoaSettings)
     .values({
       candidateId,
-      offerDate: "June 05, 2025",
+      offerReleaseDate: "June 05, 2025",
+      offerCompensationInr: 92000,
       joiningDate: "June 09, 2025",
       relievingDate: "September 30, 2026",
       issueDate: "September 30, 2026",

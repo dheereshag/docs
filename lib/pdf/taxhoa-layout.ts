@@ -123,13 +123,11 @@ export function drawTaxhoaSignatoryBlock(params: {
   taxhoa: TaxhoaSettingsDTO;
   assets: PdfAssetMap;
   top: number;
-  dual: boolean;
 }): void {
-  const { doc, fonts, taxhoa, assets, top, dual } = params;
-  const { signature: S, marginX, page } = L;
+  const { doc, fonts, taxhoa, assets, top } = params;
+  const { signature: S, marginX } = L;
   const seal = assets["/taxhoa/seal.png"];
   const sign = assets["/taxhoa/sign.png"];
-  const candidateSign = assets["/taxhoa/candidate-sign.png"];
   const signTop = top + (S.seal.height - S.sign.height) / 2;
 
   if (seal) doc.addImage(seal.dataUrl, seal.format, marginX, top, S.seal.width, S.seal.height);
@@ -152,21 +150,5 @@ export function drawTaxhoaSignatoryBlock(params: {
   for (const line of [taxhoa.founderTitle, taxhoa.company]) {
     drawTaxhoaTextLine(doc, line, marginX, metaTop, S.meta.lineHeight);
     metaTop += S.meta.lineHeight;
-  }
-
-  if (dual) {
-    const colX = page.width - marginX - S.candidateColumnWidth;
-    if (candidateSign) {
-      doc.addImage(
-        candidateSign.dataUrl,
-        candidateSign.format,
-        colX,
-        signTop,
-        S.candidateSign.width,
-        S.candidateSign.height,
-      );
-    }
-    setTaxhoaStyle(doc, fonts, "medium", S.meta.fontSize, TAXHOA_MUTED);
-    drawTaxhoaTextLine(doc, "Signature of the Candidate", colX, nameTop, S.name.lineHeight);
   }
 }
