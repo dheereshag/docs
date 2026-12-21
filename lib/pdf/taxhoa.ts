@@ -40,8 +40,7 @@ export function buildTaxhoaPdf(params: {
     subject: letter.subject,
   });
 
-  const targetDateStr = letter.slug === "offer" ? taxhoa.offerReleaseDate : taxhoa.issueDate;
-  const parsedCreation = parseTaxhoaDate(targetDateStr) ?? new Date(letter.metadataDateIso);
+  const parsedCreation = parseTaxhoaDate(model.headerDate) ?? new Date(letter.metadataDateIso);
   doc.setCreationDate(pickWorkingHoursCreationDate(parsedCreation, rng));
 
   drawTaxhoaHeaderAndFooter({ doc, fonts, taxhoa, headerDate: model.headerDate, assets });

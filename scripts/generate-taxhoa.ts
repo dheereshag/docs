@@ -2,6 +2,7 @@ import { getTaxhoaData } from "@/db/taxhoa/queries";
 import { toSafeFileSegment } from "@/lib/candidates/format";
 import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
 import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
+import { isTaxhoaLetterReady } from "@/lib/taxhoa/letter-content";
 import { writePdfToOutput } from "./utils";
 
 export function runGenerateTaxhoa(): void {
@@ -11,6 +12,10 @@ export function runGenerateTaxhoa(): void {
   const fonts = loadNodeTaxhoaFonts();
 
   for (const letter of taxhoa.letters) {
+    if (!isTaxhoaLetterReady(letter, taxhoa)) {
+      console.log(`Skipping ${letter.subject}: requires relievingDate and issueDate.`);
+      continue;
+    }
     const doc = buildTaxhoaPdf({ letter, taxhoa, assets, fonts });
     const fileName = `${letter.pdfFilePrefix}${safeName}.pdf`;
     const { outputPath, sizeBytes } = writePdfToOutput(doc, `taxhoa/${fileName}`);

@@ -4,12 +4,25 @@ import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
+export type TaxhoaSectionKey = "candidate" | "offer" | "tenure";
+
+export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
+  candidateId: "candidate",
+  isUnpaidIntern: "offer",
+  offerReleaseDate: "offer",
+  offerCompensationInr: "offer",
+  joiningDate: "offer",
+  relievingDate: "tenure",
+  issueDate: "tenure",
+};
+
 const TAXHOA_ASSET_PATHS = ["/taxhoa/logo.svg", "/taxhoa/seal.png", "/taxhoa/sign.png"] as const;
 
 export function toTaxhoaDefaultValues(taxhoa: TaxhoaSettingsDTO): TaxhoaSettingsFormValues {
   return {
     id: taxhoa.id,
     candidateId: taxhoa.candidateId,
+    isUnpaidIntern: taxhoa.isUnpaidIntern,
     offerReleaseDate: taxhoa.offerReleaseDate,
     offerCompensationInr: taxhoa.offerCompensationInr,
     joiningDate: taxhoa.joiningDate,
@@ -30,18 +43,22 @@ export function buildLiveTaxhoaSettings(params: {
     Number.isFinite(watched.offerCompensationInr)
       ? watched.offerCompensationInr
       : taxhoa.offerCompensationInr;
+  const relievingDate =
+    "relievingDate" in watched ? (watched.relievingDate ?? null) : taxhoa.relievingDate;
+  const issueDate = "issueDate" in watched ? (watched.issueDate ?? null) : taxhoa.issueDate;
 
   return {
     ...taxhoa,
     candidateId: selectedCandidate.id,
     candidate: selectedCandidate,
+    isUnpaidIntern: watched.isUnpaidIntern ?? taxhoa.isUnpaidIntern,
     formattedSalaryInr: formatSalaryInr(offerCompensationInr),
     offerReleaseDate,
     offerCompensationInr,
     offerDeadline: deriveOfferDeadline(offerReleaseDate),
     joiningDate: watched.joiningDate ?? taxhoa.joiningDate,
-    relievingDate: watched.relievingDate ?? taxhoa.relievingDate,
-    issueDate: watched.issueDate ?? taxhoa.issueDate,
+    relievingDate,
+    issueDate,
   };
 }
 

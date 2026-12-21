@@ -75,18 +75,27 @@ export interface TaxhoaLetterDocument {
   closing: string;
 }
 
+export function isTaxhoaLetterReady(
+  letter: Pick<TaxhoaLetterDTO, "slug">,
+  taxhoa: Pick<TaxhoaSettingsDTO, "relievingDate" | "issueDate">,
+): boolean {
+  if (letter.slug === "offer") {
+    return true;
+  }
+  return Boolean(taxhoa.relievingDate && taxhoa.issueDate);
+}
+
 export function buildTaxhoaLetterDocument(
   letter: TaxhoaLetterDTO,
   taxhoa: TaxhoaSettingsDTO,
 ): TaxhoaLetterDocument {
   const { candidate } = taxhoa;
-  const headerDate = letter.slug === "offer" ? taxhoa.offerReleaseDate : taxhoa.issueDate;
   const { body, bodyRelaxed, gap } = TAXHOA_LAYOUT;
 
   if (letter.slug === "offer") {
     return {
       slug: "offer",
-      headerDate,
+      headerDate: taxhoa.offerReleaseDate,
       recipientLines: [
         "To,",
         candidate.fullName,
@@ -95,7 +104,7 @@ export function buildTaxhoaLetterDocument(
       ],
       subjectBanner: {
         prefix: "Subject: ",
-        highlight: "Offer of Employment",
+        highlight: taxhoa.isUnpaidIntern ? "Offer of Unpaid Internship" : "Offer of Employment",
       },
       salutation: `Dear ${candidate.firstName},`,
       blocks: buildOfferLetterBlocks(taxhoa, { body, gap }),
@@ -103,9 +112,15 @@ export function buildTaxhoaLetterDocument(
     };
   }
 
+  if (!isTaxhoaLetterReady(letter, taxhoa) || !taxhoa.issueDate) {
+    throw new Error(
+      `Relieving date and letter issue date are required to generate ${letter.subject}.`,
+    );
+  }
+
   return {
     slug: letter.slug,
-    headerDate,
+    headerDate: taxhoa.issueDate,
     headingTitle: letter.subject,
     salutation: "To Whom It May Concern,",
     blocks:

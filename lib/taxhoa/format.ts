@@ -1,4 +1,4 @@
-import { addDays, format, isValid, parse } from "date-fns";
+import { addDays, format, isAfter, isValid, parse, startOfDay } from "date-fns";
 
 export const TAXHOA_DATE_FORMAT = "MMMM dd, yyyy";
 export const TAXHOA_OFFER_DEADLINE_DAYS = 3;
@@ -49,4 +49,18 @@ export function pickWorkingHoursCreationDate(
     minute,
     second,
   );
+}
+
+export function nextCalendarDay(raw: string | null | undefined): Date | undefined {
+  const parsed = parseTaxhoaDate(raw);
+  return parsed ? addDays(startOfDay(parsed), 1) : undefined;
+}
+
+export function isStrictlyLaterTaxhoaDate(later: string, earlier: string): boolean {
+  const parsedLater = parseTaxhoaDate(later);
+  const parsedEarlier = parseTaxhoaDate(earlier);
+  if (!parsedLater || !parsedEarlier) {
+    return false;
+  }
+  return isAfter(startOfDay(parsedLater), startOfDay(parsedEarlier));
 }

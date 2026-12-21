@@ -10,9 +10,10 @@ export const taxhoaSettings = sqliteTable(
       .references(() => candidates.id, { onDelete: "restrict" }),
     offerReleaseDate: text("offer_release_date").notNull().default("June 05, 2025"),
     offerCompensationInr: integer("offer_compensation_inr").notNull().default(92000),
+    isUnpaidIntern: integer("is_unpaid_intern", { mode: "boolean" }).notNull().default(false),
     joiningDate: text("joining_date").notNull(),
-    relievingDate: text("relieving_date").notNull(),
-    issueDate: text("issue_date").notNull(),
+    relievingDate: text("relieving_date"),
+    issueDate: text("issue_date"),
   },
   (t) => [index("taxhoa_settings_candidate_idx").on(t.candidateId)],
 );

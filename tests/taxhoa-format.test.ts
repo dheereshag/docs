@@ -3,6 +3,8 @@ import {
   deriveOfferDeadline,
   formatSalaryInr,
   formatTaxhoaDate,
+  isStrictlyLaterTaxhoaDate,
+  nextCalendarDay,
   parseTaxhoaDate,
   pickWorkingHoursCreationDate,
 } from "@/lib/taxhoa/format";
@@ -36,5 +38,16 @@ describe("TaxHoa formatters", () => {
     expect(maxTime.getMonth()).toBe(5);
     expect(maxTime.getDate()).toBe(5);
     expect([maxTime.getHours(), maxTime.getMinutes(), maxTime.getSeconds()]).toEqual([18, 59, 59]);
+  });
+
+  it("computes next calendar day and checks strict chronological ordering", () => {
+    const next = nextCalendarDay("June 10, 2024");
+    expect(next ? formatTaxhoaDate(next) : undefined).toBe("June 11, 2024");
+    expect(nextCalendarDay(null)).toBeUndefined();
+    expect(nextCalendarDay("")).toBeUndefined();
+
+    expect(isStrictlyLaterTaxhoaDate("June 11, 2024", "June 10, 2024")).toBe(true);
+    expect(isStrictlyLaterTaxhoaDate("June 10, 2024", "June 10, 2024")).toBe(false);
+    expect(isStrictlyLaterTaxhoaDate("June 09, 2024", "June 10, 2024")).toBe(false);
   });
 });

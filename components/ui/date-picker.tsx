@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { startOfDay } from "date-fns";
 import type { DateRange, Matcher } from "react-day-picker";
-import { ArrowDown01Icon, Calendar03Icon } from "@hugeicons/core-free-icons";
+import { ArrowDown01Icon, Calendar03Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -37,10 +37,12 @@ export function DatePickerField({
   disabled,
   minDate,
   maxDate,
+  clearable,
+  onClear,
 }: {
   id: string;
   label: string;
-  value: string;
+  value: string | null | undefined;
   onChange: (formattedDate: string) => void;
   onBlur?: () => void;
   error?: string;
@@ -51,6 +53,8 @@ export function DatePickerField({
   disabled?: boolean;
   minDate?: Date;
   maxDate?: Date;
+  clearable?: boolean;
+  onClear?: () => void;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
@@ -116,6 +120,28 @@ export function DatePickerField({
               onBlur?.();
             }}
           />
+          {clearable && selectedDate ? (
+            <div className="border-t p-2">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 w-full justify-center text-xs text-muted-foreground hover:text-destructive"
+                onClick={() => {
+                  if (onClear) {
+                    onClear();
+                  } else {
+                    onChange("");
+                  }
+                  setOpen(false);
+                  onBlur?.();
+                }}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
+                <span>Clear date</span>
+              </Button>
+            </div>
+          ) : null}
         </PopoverContent>
       </Popover>
       {helperText ? <FieldDescription>{helperText}</FieldDescription> : null}

@@ -15,6 +15,14 @@ export const TAXHOA_FIXED = {
   ],
   employmentTerms:
     "This is an at-will employment relationship that may be terminated by either party with 30 days written notice. This offer is contingent upon your acceptance of the Employment Contract and company policies.",
+  internshipBenefits: [
+    "Hands-on engineering experience and direct mentorship from the team.",
+    "Flexible remote working schedule aligned with team hours.",
+    "Certificate of Completion and Letter of Recommendation upon successful completion.",
+    "Access to internal learning resources and development sessions.",
+  ],
+  internshipTerms:
+    "This is an unpaid internship intended for learning and practical experience and does not constitute an offer of full-time employment. Either party may conclude the internship with written notice. This offer is contingent upon your acceptance of the Internship Agreement and company policies.",
   pdfAuthor: "TaxHoa",
   pdfCreator: "TaxHoa",
   pdfProducer: "Skia/PDF m151",

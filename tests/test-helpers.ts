@@ -104,9 +104,10 @@ export const STUDIO_SCHEMA_SQL = `
     candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
     offer_release_date TEXT NOT NULL DEFAULT 'June 05, 2025',
     offer_compensation_inr INTEGER NOT NULL DEFAULT 92000,
+    is_unpaid_intern INTEGER NOT NULL DEFAULT 0,
     joining_date TEXT NOT NULL,
-    relieving_date TEXT NOT NULL,
-    issue_date TEXT NOT NULL
+    relieving_date TEXT,
+    issue_date TEXT
   );
 
   CREATE TABLE taxhoa_letters (

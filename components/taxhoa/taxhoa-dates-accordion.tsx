@@ -1,13 +1,14 @@
 "use client";
 
 import type { Control } from "react-hook-form";
-import { AlertCircleIcon, Calendar03Icon } from "@hugeicons/core-free-icons";
+import { AlertCircleIcon, Calendar03Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FieldGroup } from "@/components/ui/field";
-import { RhfDatePickerField, RhfDateRangePickerField } from "@/components/ui/rhf-fields";
+import { RhfDatePickerField } from "@/components/ui/rhf-fields";
+import { nextCalendarDay } from "@/lib/taxhoa/format";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 const TENURE_PRESETS = [
@@ -21,12 +22,28 @@ export function TaxhoaDatesAccordionItem({
   errorCount,
   watchedDates,
   onApplyTenureMonths,
+  onClearRelieving,
+  onClearIssueDate,
 }: {
   control: Control<TaxhoaSettingsFormValues>;
   errorCount: number;
-  watchedDates: { joiningDate: string; relievingDate: string; issueDate: string };
+  watchedDates: {
+    joiningDate: string;
+    relievingDate: string | null;
+    issueDate: string | null;
+  };
   onApplyTenureMonths: (months: number) => void;
+  onClearRelieving: () => void;
+  onClearIssueDate: () => void;
 }): React.JSX.Element {
+  const hasRelieving = Boolean(watchedDates.relievingDate);
+  const summary =
+    watchedDates.relievingDate && watchedDates.issueDate
+      ? `${watchedDates.joiningDate} → ${watchedDates.relievingDate} • Issued ${watchedDates.issueDate}`
+      : watchedDates.relievingDate
+        ? `${watchedDates.joiningDate} → ${watchedDates.relievingDate} • Issue date required`
+        : "Ongoing (no relieving date set)";
+
   return (
     <AccordionItem value="tenure" className="px-4">
       <AccordionTrigger className="py-3.5 hover:no-underline">
@@ -46,10 +63,7 @@ export function TaxhoaDatesAccordionItem({
                 </Badge>
               ) : null}
             </div>
-            <p className="truncate text-xs font-normal text-muted-foreground">
-              {watchedDates.joiningDate} &rarr; {watchedDates.relievingDate} &bull; Issued{" "}
-              {watchedDates.issueDate}
-            </p>
+            <p className="truncate text-xs font-normal text-muted-foreground">{summary}</p>
           </div>
         </div>
       </AccordionTrigger>
@@ -70,16 +84,30 @@ export function TaxhoaDatesAccordionItem({
                 <span>{preset.label}</span>
               </Button>
             ))}
+            {hasRelieving || watchedDates.issueDate ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+                onClick={onClearRelieving}
+              >
+                <HugeiconsIcon icon={Cancel01Icon} data-icon="inline-start" />
+                <span>Clear</span>
+              </Button>
+            ) : null}
           </div>
 
-          <RhfDateRangePickerField
+          <RhfDatePickerField
             control={control}
-            fromName="joiningDate"
-            toName="relievingDate"
-            id="th-tenure"
-            label="Tenure (Joining → Relieving)"
-            helperText="Used for Experience & Relieving letters."
-            required
+            name="relievingDate"
+            id="th-relieving"
+            label="Relieving Date"
+            placeholder="Optional (leave empty if ongoing)"
+            minDate={nextCalendarDay(watchedDates.joiningDate)}
+            clearable
+            onClear={onClearRelieving}
+            helperText="Optional. Must be strictly later than Joining Date; clearing also clears Issue Date."
           />
 
           <RhfDatePickerField
@@ -87,8 +115,13 @@ export function TaxhoaDatesAccordionItem({
             name="issueDate"
             id="th-issue"
             label="Letter Issue Date"
-            helperText="Sets header and PDF created-at metadata for Experience & Relieving letters."
-            required
+            placeholder={hasRelieving ? "Pick issue date" : "Set relieving date first"}
+            minDate={nextCalendarDay(watchedDates.relievingDate)}
+            disabled={!hasRelieving}
+            required={hasRelieving}
+            clearable
+            onClear={onClearIssueDate}
+            helperText="Required when Relieving Date is set; must be strictly later than Relieving Date."
           />
         </FieldGroup>
       </AccordionContent>

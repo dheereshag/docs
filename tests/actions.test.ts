@@ -146,25 +146,47 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
     fetchSpy.mockRestore();
   });
 
-  it("decouples offer dates from relieving tenure and derives 3-day offer deadline in TaxHoa settings", async () => {
+  it("enforces strict chronological dates, paired null relieving/issue dates, and unpaid intern flag", async () => {
     const initial = getTaxhoaData();
     expect((await updateTaxhoaSettingsAction({ ...initial, joiningDate: "  " })).ok).toBe(false);
     expect((await updateTaxhoaSettingsAction({ ...initial, candidateId: 999999 })).ok).toBe(false);
+    expect(
+      (
+        await updateTaxhoaSettingsAction({
+          ...initial,
+          offerReleaseDate: "June 10, 2024",
+          joiningDate: "June 10, 2024",
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await updateTaxhoaSettingsAction({
+          ...initial,
+          relievingDate: "May 05, 2025",
+          issueDate: null,
+        })
+      ).ok,
+    ).toBe(false);
 
     const saved = await updateTaxhoaSettingsAction({
       ...initial,
+      isUnpaidIntern: true,
       offerReleaseDate: "June 10, 2024",
       offerCompensationInr: 72000,
       joiningDate: "August 20, 2024",
-      relievingDate: "May 05, 2025",
+      relievingDate: null,
+      issueDate: null,
     });
     expect(saved).toEqual({ ok: true });
 
     const after = getTaxhoaData();
+    expect(after.isUnpaidIntern).toBe(true);
     expect(after.offerReleaseDate).toBe("June 10, 2024");
     expect(after.offerDeadline).toBe("June 13, 2024");
     expect(after.joiningDate).toBe("August 20, 2024");
-    expect(after.relievingDate).toBe("May 05, 2025");
+    expect(after.relievingDate).toBeNull();
+    expect(after.issueDate).toBeNull();
     expect(after.offerCompensationInr).toBe(72000);
     expect(after.formattedSalaryInr).toBe("INR 72,000");
     expect(after.companyShort).toBe(initial.companyShort);

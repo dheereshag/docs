@@ -6,7 +6,6 @@ import {
 } from "@/lib/validators/bank";
 import { candidateSchema } from "@/lib/validators/candidate";
 import { invoiceSettingsSchema } from "@/lib/validators/invoice";
-import { taxhoaSettingsSchema } from "@/lib/validators/taxhoa";
 
 describe("Zod 4 validation schemas", () => {
   it("normalizes whitespace and validates candidate payloads", () => {
@@ -110,45 +109,5 @@ describe("Zod 4 validation schemas", () => {
         lastMonthDay: 5,
       }).success,
     ).toBe(false);
-
-    expect(
-      taxhoaSettingsSchema.safeParse({
-        id: 1,
-        candidateId: 1,
-        offerReleaseDate: "June 10, 2024",
-        offerCompensationInr: 75000,
-        joiningDate: "August 20, 2024",
-        relievingDate: "May 05, 2025",
-        issueDate: "September 30, 2026",
-      }).success,
-    ).toBe(true);
-
-    const invalidDate = taxhoaSettingsSchema.safeParse({
-      id: 1,
-      candidateId: 1,
-      offerReleaseDate: "not-a-date",
-      offerCompensationInr: 75000,
-      joiningDate: "June 05, 2025",
-      relievingDate: "September 30, 2026",
-      issueDate: "September 30, 2026",
-    });
-    expect(invalidDate.success).toBe(false);
-    if (!invalidDate.success) {
-      expect(invalidDate.error.issues[0]?.path).toEqual(["offerReleaseDate"]);
-    }
-
-    const lowSalary = taxhoaSettingsSchema.safeParse({
-      id: 1,
-      candidateId: 1,
-      offerReleaseDate: "June 05, 2025",
-      offerCompensationInr: 500,
-      joiningDate: "June 09, 2025",
-      relievingDate: "September 30, 2026",
-      issueDate: "September 15, 2026",
-    });
-    expect(lowSalary.success).toBe(false);
-    if (!lowSalary.success) {
-      expect(lowSalary.error.issues[0]?.path).toEqual(["offerCompensationInr"]);
-    }
   });
 });

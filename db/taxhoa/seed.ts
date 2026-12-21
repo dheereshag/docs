@@ -26,9 +26,10 @@ export function seedTaxhoaDatabase(
       candidateId,
       offerReleaseDate: "June 05, 2025",
       offerCompensationInr: 92000,
+      isUnpaidIntern: false,
       joiningDate: "June 09, 2025",
       relievingDate: "September 30, 2026",
-      issueDate: "September 30, 2026",
+      issueDate: "October 05, 2026",
     })
     .returning()
     .all();

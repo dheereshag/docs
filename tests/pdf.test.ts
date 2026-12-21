@@ -9,7 +9,7 @@ import { buildInvoicePdf } from "@/lib/pdf/invoice";
 import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
 import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
 import { computeSvgRasterDimensions, PDF_SVG_RASTER_WIDTH } from "@/lib/pdf/types";
-import { buildTaxhoaLetterDocument } from "@/lib/taxhoa/letter-content";
+import { buildTaxhoaLetterDocument, isTaxhoaLetterReady } from "@/lib/taxhoa/letter-content";
 import { STUDIO_SCHEMA_SQL } from "./test-helpers";
 
 describe("jsPDF document builders", () => {
@@ -103,6 +103,26 @@ describe("jsPDF document builders", () => {
         expect(JSON.stringify(model.blocks)).toContain("June 13, 2024");
         expect(JSON.stringify(model.blocks)).toContain("August 20, 2024");
         expect(JSON.stringify(model.blocks)).not.toContain("by signing below");
+
+        const internDoc = buildTaxhoaLetterDocument(letter, {
+          ...customTaxhoa,
+          isUnpaidIntern: true,
+          relievingDate: null,
+          issueDate: null,
+        });
+        expect(internDoc.subjectBanner?.highlight).toBe("Offer of Unpaid Internship");
+        expect(JSON.stringify(internDoc.blocks)).toContain("no stipend");
+        expect(JSON.stringify(internDoc.blocks)).not.toContain("INR 75,000");
+        expect(isTaxhoaLetterReady(letter, { relievingDate: null, issueDate: null })).toBe(true);
+      } else {
+        expect(isTaxhoaLetterReady(letter, { relievingDate: null, issueDate: null })).toBe(false);
+        expect(() =>
+          buildTaxhoaLetterDocument(letter, {
+            ...customTaxhoa,
+            relievingDate: null,
+            issueDate: null,
+          }),
+        ).toThrow(/Relieving date and letter issue date are required/);
       }
 
       const letterDoc = buildTaxhoaPdf({
@@ -123,7 +143,7 @@ describe("jsPDF document builders", () => {
         /\/CreationDate \(D:(\d{8})(\d{2})(\d{2})(\d{2})[^)]*\)/,
       );
       expect(creationMatch).not.toBeNull();
-      expect(creationMatch?.[1]).toBe(letter.slug === "offer" ? "20240610" : "20260930");
+      expect(creationMatch?.[1]).toBe(letter.slug === "offer" ? "20240610" : "20261005");
       const creationHour = Number(creationMatch?.[2]);
       const creationMinute = Number(creationMatch?.[3]);
       const creationSecond = Number(creationMatch?.[4]);

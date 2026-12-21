@@ -1,21 +1,33 @@
 "use client";
 
-import type { Control } from "react-hook-form";
+import { Controller, type Control } from "react-hook-form";
 import { AlertCircleIcon, File01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
-import { FieldGroup } from "@/components/ui/field";
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { RhfDatePickerField, RhfNumberField } from "@/components/ui/rhf-fields";
+import { Switch } from "@/components/ui/switch";
+import { nextCalendarDay } from "@/lib/taxhoa/format";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 export function TaxhoaOfferAccordionItem({
   control,
   errorCount,
+  offerReleaseDate,
+  isUnpaidIntern,
   summaryText,
 }: {
   control: Control<TaxhoaSettingsFormValues>;
   errorCount: number;
+  offerReleaseDate: string;
+  isUnpaidIntern: boolean;
   summaryText: string;
 }): React.JSX.Element {
   return (
@@ -57,20 +69,43 @@ export function TaxhoaOfferAccordionItem({
             name="joiningDate"
             id="th-joining"
             label="Joining Date"
-            helperText="Start date stated in the Offer Letter and start of Employment Tenure."
+            minDate={nextCalendarDay(offerReleaseDate)}
+            helperText="Must be strictly later than the Offer Release Date."
             required
           />
 
-          <RhfNumberField
+          <Controller
             control={control}
-            name="offerCompensationInr"
-            id="th-offer-salary"
-            label="Offer Monthly Salary (INR)"
-            min={1000}
-            step={100}
-            helperText="Can differ from current candidate salary."
-            required
+            name="isUnpaidIntern"
+            render={({ field }) => (
+              <Field orientation="horizontal" className="rounded-lg border bg-muted/30 p-3">
+                <FieldContent>
+                  <FieldLabel htmlFor="th-unpaid-intern">Unpaid Intern</FieldLabel>
+                  <FieldDescription>
+                    Switches the Offer Letter to an unpaid internship offer and hides salary.
+                  </FieldDescription>
+                </FieldContent>
+                <Switch
+                  id="th-unpaid-intern"
+                  checked={Boolean(field.value)}
+                  onCheckedChange={field.onChange}
+                />
+              </Field>
+            )}
           />
+
+          {!isUnpaidIntern ? (
+            <RhfNumberField
+              control={control}
+              name="offerCompensationInr"
+              id="th-offer-salary"
+              label="Offer Monthly Salary (INR)"
+              min={1000}
+              step={100}
+              helperText="Can differ from current candidate salary."
+              required
+            />
+          ) : null}
         </FieldGroup>
       </AccordionContent>
     </AccordionItem>

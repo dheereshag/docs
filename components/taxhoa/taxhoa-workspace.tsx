@@ -5,15 +5,13 @@ import { addMonths } from "date-fns";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm, useWatch } from "react-hook-form";
 import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
-import {
-  TAXHOA_FIELD_TO_SECTION,
-  TaxhoaConfigForm,
-  type TaxhoaSectionKey,
-} from "@/components/taxhoa/taxhoa-config-form";
+import { TaxhoaConfigForm } from "@/components/taxhoa/taxhoa-config-form";
 import {
   buildLiveTaxhoaSettings,
   exportTaxhoaLettersPdf,
+  TAXHOA_FIELD_TO_SECTION,
   toTaxhoaDefaultValues,
+  type TaxhoaSectionKey,
 } from "@/components/taxhoa/taxhoa-export";
 import { TaxhoaExportsCard } from "@/components/taxhoa/taxhoa-exports-card";
 import { TaxhoaHeader } from "@/components/taxhoa/taxhoa-header";
@@ -21,6 +19,7 @@ import { StatusBanner } from "@/components/ui/status-banner";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useMergedCandidates } from "@/lib/hooks/use-merged-candidates";
 import { formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
+import { isTaxhoaLetterReady } from "@/lib/taxhoa/letter-content";
 import type { CandidateDTO } from "@/lib/types/candidate";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
@@ -76,6 +75,11 @@ export function TaxhoaWorkspace({
     [taxhoa, selectedCandidate, watched],
   );
 
+  const readyLetters = useMemo(
+    () => taxhoa.letters.filter((letter) => isTaxhoaLetterReady(letter, liveTaxhoa)),
+    [taxhoa.letters, liveTaxhoa],
+  );
+
   const handleReset = useCallback(() => {
     reset();
     clearMessages();
@@ -89,6 +93,15 @@ export function TaxhoaWorkspace({
     },
     [getValues, setValue],
   );
+
+  const handleClearRelieving = useCallback(() => {
+    setValue("relievingDate", null, { shouldDirty: true });
+    setValue("issueDate", null, { shouldDirty: true });
+  }, [setValue]);
+
+  const handleClearIssueDate = useCallback(() => {
+    setValue("issueDate", null, { shouldDirty: true });
+  }, [setValue]);
 
   async function onSubmit(values: TaxhoaSettingsFormValues): Promise<void> {
     clearMessages();
@@ -136,10 +149,10 @@ export function TaxhoaWorkspace({
     <div className="flex flex-col gap-6">
       <TaxhoaHeader
         candidateFullName={selectedCandidate.fullName}
-        letterCount={taxhoa.letters.length}
+        letterCount={readyLetters.length}
         downloadingAll={downloadingTarget === "all"}
         downloadingAny={downloadingTarget !== null}
-        onExportAll={() => exportPdfs(taxhoa.letters, "all")}
+        onExportAll={() => exportPdfs(readyLetters, "all")}
       />
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
@@ -149,13 +162,7 @@ export function TaxhoaWorkspace({
           <TaxhoaConfigForm
             control={control}
             errors={errors}
-            watchedSummary={{
-              offerReleaseDate: liveTaxhoa.offerReleaseDate,
-              formattedSalaryInr: liveTaxhoa.formattedSalaryInr,
-              joiningDate: liveTaxhoa.joiningDate,
-              relievingDate: liveTaxhoa.relievingDate,
-              issueDate: liveTaxhoa.issueDate,
-            }}
+            watchedSummary={liveTaxhoa}
             candidates={candidatesList}
             selectedCandidate={selectedCandidate}
             isDirty={isDirty}
@@ -164,6 +171,8 @@ export function TaxhoaWorkspace({
             onChangeOpenSections={setOpenSections}
             onCandidateUpserted={handleCandidateUpserted}
             onApplyTenureMonths={handleApplyTenureMonths}
+            onClearRelieving={handleClearRelieving}
+            onClearIssueDate={handleClearIssueDate}
             onReset={handleReset}
             onSubmit={handleSubmit(onSubmit, onInvalid)}
           />

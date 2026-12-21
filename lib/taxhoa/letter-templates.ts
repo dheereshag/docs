@@ -8,7 +8,7 @@ export function buildOfferLetterBlocks(
     gap: { md: number; lg: number };
   },
 ): TaxhoaDocumentBlock[] {
-  const { candidate } = taxhoa;
+  const { candidate, isUnpaidIntern } = taxhoa;
   const { body, gap } = metrics;
   const para = (runs: TaxhoaTextRun[], spaceAfter: number = gap.md): TaxhoaDocumentBlock => ({
     kind: "paragraph",
@@ -20,7 +20,9 @@ export function buildOfferLetterBlocks(
   return [
     para([
       {
-        text: `Following our discussions, ${taxhoa.companyShort} is pleased to offer you the position of `,
+        text: isUnpaidIntern
+          ? `Following our discussions, ${taxhoa.companyShort} is pleased to offer you an unpaid internship as `
+          : `Following our discussions, ${taxhoa.companyShort} is pleased to offer you the position of `,
       },
       { text: candidate.role, bold: true },
       { text: " under the terms outlined below:" },
@@ -28,33 +30,45 @@ export function buildOfferLetterBlocks(
     para([
       { text: "a. Position & Reporting:", bold: true },
       {
-        text: ` You will join as ${candidate.role}, reporting to the Founder. This is a full-time remote role. Your start date will be `,
+        text: isUnpaidIntern
+          ? ` You will join as ${candidate.role}, reporting to the Founder. This is a remote, unpaid internship position. Your start date will be `
+          : ` You will join as ${candidate.role}, reporting to the Founder. This is a full-time remote role. Your start date will be `,
       },
       { text: taxhoa.joiningDate, bold: true },
       { text: "." },
     ]),
-    para([
-      { text: "b. Compensation:", bold: true },
-      { text: " Your consolidated compensation will be " },
-      { text: taxhoa.formattedSalaryInr, bold: true },
-      {
-        text: " per month, payable monthly in arrears, subject to standard statutory deductions if applicable.",
-      },
-    ]),
+    para(
+      isUnpaidIntern
+        ? [
+            { text: "b. Compensation:", bold: true },
+            {
+              text: " This is an unpaid internship; no stipend or monthly compensation will be paid.",
+            },
+          ]
+        : [
+            { text: "b. Compensation:", bold: true },
+            { text: " Your consolidated compensation will be " },
+            { text: taxhoa.formattedSalaryInr, bold: true },
+            {
+              text: " per month, payable monthly in arrears, subject to standard statutory deductions if applicable.",
+            },
+          ],
+    ),
     para([{ text: "c. Working Hours:", bold: true }, { text: ` ${taxhoa.workingHours}` }]),
     {
       kind: "bullets",
       label: "d. Benefits:",
-      items: taxhoa.benefits,
+      items: isUnpaidIntern ? taxhoa.internshipBenefits : taxhoa.benefits,
       spaceAfter: gap.md,
       ...body,
     },
-    para([{ text: "e. Employment Terms:", bold: true }, { text: ` ${taxhoa.employmentTerms}` }]),
+    para([
+      { text: isUnpaidIntern ? "e. Internship Terms:" : "e. Employment Terms:", bold: true },
+      { text: ` ${isUnpaidIntern ? taxhoa.internshipTerms : taxhoa.employmentTerms}` },
+    ]),
     para(
       [
-        {
-          text: "Please confirm your acceptance of this offer on or before ",
-        },
+        { text: "Please confirm your acceptance of this offer on or before " },
         { text: taxhoa.offerDeadline, bold: true },
         { text: ". We look forward to working with you." },
       ],
@@ -71,6 +85,9 @@ export function buildExperienceLetterBlocks(
   },
 ): TaxhoaDocumentBlock[] {
   const { candidate } = taxhoa;
+  if (!taxhoa.relievingDate) {
+    throw new Error("Relieving date is required to build the Experience Letter.");
+  }
   const { bodyRelaxed, gap } = metrics;
   const relaxed = (runs: TaxhoaTextRun[], spaceAfter: number = gap.lg): TaxhoaDocumentBlock => ({
     kind: "paragraph",
@@ -115,6 +132,10 @@ export function buildRelievingLetterBlocks(
   },
 ): TaxhoaDocumentBlock[] {
   const { candidate } = taxhoa;
+  if (!taxhoa.relievingDate) {
+    throw new Error("Relieving date is required to build the Relieving Letter.");
+  }
+  const relievingDate = taxhoa.relievingDate;
   const { bodyRelaxed, gap } = metrics;
   const relaxed = (runs: TaxhoaTextRun[], spaceAfter: number = gap.lg): TaxhoaDocumentBlock => ({
     kind: "paragraph",
@@ -132,7 +153,7 @@ export function buildRelievingLetterBlocks(
       { text: " at " },
       { text: taxhoa.companyShort, bold: true },
       { text: " from " },
-      { text: `${taxhoa.joiningDate}, to ${taxhoa.relievingDate}`, bold: true },
+      { text: `${taxhoa.joiningDate}, to ${relievingDate}`, bold: true },
       { text: "." },
     ]),
     relaxed([
@@ -143,7 +164,7 @@ export function buildRelievingLetterBlocks(
     relaxed(
       [
         { text: "He was officially relieved of his duties at the close of business on " },
-        { text: taxhoa.relievingDate, bold: true },
+        { text: relievingDate, bold: true },
         {
           text: ". We appreciate his contributions and wish him continued success in his career.",
         },

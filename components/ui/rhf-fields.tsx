@@ -125,10 +125,14 @@ export function RhfDatePickerField<TFieldValues extends FieldValues>({
   name,
   minDate,
   maxDate,
+  clearable,
+  onClear,
   ...rest
 }: BaseRhfProps<TFieldValues> & {
   minDate?: Date;
   maxDate?: Date;
+  clearable?: boolean;
+  onClear?: () => void;
 }): React.JSX.Element {
   return (
     <Controller
@@ -139,6 +143,8 @@ export function RhfDatePickerField<TFieldValues extends FieldValues>({
           {...rest}
           minDate={minDate}
           maxDate={maxDate}
+          clearable={clearable}
+          onClear={onClear}
           value={typeof field.value === "string" ? field.value : ""}
           onChange={field.onChange}
           onBlur={field.onBlur}

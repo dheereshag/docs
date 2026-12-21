@@ -31,20 +31,11 @@ import {
 } from "@/components/ui/card";
 import { FormDirtyBadge } from "@/components/ui/dirty-badge";
 import { Spinner } from "@/components/ui/spinner";
+import { TAXHOA_FIELD_TO_SECTION, type TaxhoaSectionKey } from "@/components/taxhoa/taxhoa-export";
 import { formatSalaryInr } from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
+import type { TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
-
-export type TaxhoaSectionKey = "candidate" | "offer" | "tenure";
-
-export const TAXHOA_FIELD_TO_SECTION: Record<string, TaxhoaSectionKey> = {
-  candidateId: "candidate",
-  offerReleaseDate: "offer",
-  offerCompensationInr: "offer",
-  joiningDate: "tenure",
-  relievingDate: "tenure",
-  issueDate: "tenure",
-};
 
 export function TaxhoaConfigForm({
   control,
@@ -58,18 +49,14 @@ export function TaxhoaConfigForm({
   onChangeOpenSections,
   onCandidateUpserted,
   onApplyTenureMonths,
+  onClearRelieving,
+  onClearIssueDate,
   onReset,
   onSubmit,
 }: {
   control: Control<TaxhoaSettingsFormValues>;
   errors: FieldErrors<TaxhoaSettingsFormValues>;
-  watchedSummary: {
-    offerReleaseDate: string;
-    formattedSalaryInr: string;
-    joiningDate: string;
-    relievingDate: string;
-    issueDate: string;
-  };
+  watchedSummary: TaxhoaSettingsDTO;
   candidates: CandidateDTO[];
   selectedCandidate: CandidateDTO;
   isDirty: boolean;
@@ -78,6 +65,8 @@ export function TaxhoaConfigForm({
   onChangeOpenSections: (sections: TaxhoaSectionKey[]) => void;
   onCandidateUpserted: (candidate: CandidateDTO) => void;
   onApplyTenureMonths: (months: number) => void;
+  onClearRelieving: () => void;
+  onClearIssueDate: () => void;
   onReset: () => void;
   onSubmit: (e: React.FormEvent) => void;
 }): React.JSX.Element {
@@ -161,7 +150,9 @@ export function TaxhoaConfigForm({
             <TaxhoaOfferAccordionItem
               control={control}
               errorCount={errorCounts.offer}
-              summaryText={`${watchedSummary.offerReleaseDate} • Joins ${watchedSummary.joiningDate} • ${watchedSummary.formattedSalaryInr}`}
+              offerReleaseDate={watchedSummary.offerReleaseDate}
+              isUnpaidIntern={watchedSummary.isUnpaidIntern}
+              summaryText={`${watchedSummary.offerReleaseDate} • Joins ${watchedSummary.joiningDate} • ${watchedSummary.isUnpaidIntern ? "Unpaid Intern" : watchedSummary.formattedSalaryInr}`}
             />
 
             <TaxhoaDatesAccordionItem
@@ -169,6 +160,8 @@ export function TaxhoaConfigForm({
               errorCount={errorCounts.tenure}
               watchedDates={watchedSummary}
               onApplyTenureMonths={onApplyTenureMonths}
+              onClearRelieving={onClearRelieving}
+              onClearIssueDate={onClearIssueDate}
             />
           </Accordion>
         </CardContent>
