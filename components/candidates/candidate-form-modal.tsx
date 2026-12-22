@@ -125,7 +125,7 @@ export function CandidateFormModal({
             />
           </div>
           <DialogDescription>
-            Shared across TaxHoa, Invoices, and Bank Statements. Fields marked{" "}
+            Shared across TaxHoa, Attentive, Invoices, and Bank Statements. Fields marked{" "}
             <span className="text-destructive">*</span> are required.
           </DialogDescription>
         </DialogHeader>

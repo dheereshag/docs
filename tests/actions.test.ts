@@ -10,7 +10,11 @@ vi.mock("next/cache", () => ({
 
 import { deleteCandidateAction, upsertCandidateAction } from "@/app/actions/candidate";
 import { syncInvoiceFxRatesAction, updateInvoiceSettingsAction } from "@/app/actions/invoice";
-import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
+import {
+  deleteTaxhoaHikeAction,
+  updateTaxhoaSettingsAction,
+  upsertTaxhoaHikeAction,
+} from "@/app/actions/taxhoa";
 import { createStudioDatabase } from "@/db";
 import { getBankBySlug } from "@/db/bank/queries";
 import { getAllCandidates } from "@/db/candidates/queries";
@@ -190,5 +194,101 @@ describe("Candidate, Invoice, and TaxHoa Server Actions", () => {
     expect(after.offerCompensationInr).toBe(72000);
     expect(after.formattedSalaryInr).toBe("INR 72,000");
     expect(after.companyShort).toBe(initial.companyShort);
+    expect(after.hikes).toEqual([]);
+  });
+
+  it("creates, chains, updates, cross-guards dates, and deletes TaxHoa hike letters without mutating candidates", async () => {
+    const initial = getTaxhoaData();
+    const candidateBefore = initial.candidate;
+
+    const first = await upsertTaxhoaHikeAction({
+      settingsId: initial.id,
+      letterDate: "December 20, 2024",
+      effectiveDate: "January 01, 2025",
+      previousCompensationInr: null,
+      revisedCompensationInr: 60000,
+      newRole: "Software Engineer",
+      note: "Converted to full-time role.",
+    });
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(first.hike.resolvedPreviousCompensationInr).toBe(0);
+    expect(first.hike.previousCompensationSource).toBe("unpaid-intern");
+    expect(first.hike.increasePercent).toBeNull();
+
+    // Reject duplicate effective date
+    const dup = await upsertTaxhoaHikeAction({
+      settingsId: initial.id,
+      letterDate: "December 21, 2024",
+      effectiveDate: "January 01, 2025",
+      previousCompensationInr: null,
+      revisedCompensationInr: 70000,
+    });
+    expect(dup.ok).toBe(false);
+
+    // Second hike chains automatically from first hike
+    const second = await upsertTaxhoaHikeAction({
+      settingsId: initial.id,
+      letterDate: "June 25, 2025",
+      effectiveDate: "July 01, 2025",
+      previousCompensationInr: null,
+      revisedCompensationInr: 75000,
+      newRole: "Senior Software Engineer",
+      note: "Mid-year promotion.",
+    });
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(second.hike.resolvedPreviousCompensationInr).toBe(60000);
+    expect(second.hike.previousCompensationSource).toBe("prior-hike");
+    expect(second.hike.increasePercent).toBe(25);
+    expect(second.hike.previousRole).toBe("Software Engineer");
+
+    // Cross-guard prevents moving joiningDate past saved hike or relievingDate before saved hike
+    expect(
+      (
+        await updateTaxhoaSettingsAction({
+          ...initial,
+          joiningDate: "February 01, 2025",
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await updateTaxhoaSettingsAction({
+          ...initial,
+          relievingDate: "June 01, 2025",
+          issueDate: "June 10, 2025",
+        })
+      ).ok,
+    ).toBe(false);
+
+    // Update second hike with manual previous salary override
+    const updatedSecond = await upsertTaxhoaHikeAction({
+      id: second.hike.id,
+      settingsId: initial.id,
+      letterDate: "June 25, 2025",
+      effectiveDate: "July 01, 2025",
+      previousCompensationInr: 65000,
+      revisedCompensationInr: 78000,
+      newRole: "Senior Software Engineer",
+      note: "Mid-year promotion with manual baseline.",
+    });
+    expect(updatedSecond.ok).toBe(true);
+    if (updatedSecond.ok) {
+      expect(updatedSecond.hike.resolvedPreviousCompensationInr).toBe(65000);
+      expect(updatedSecond.hike.previousCompensationSource).toBe("override");
+      expect(updatedSecond.hike.increasePercent).toBe(20);
+    }
+
+    // Candidate profile remains completely decoupled
+    const afterCandidate = getTaxhoaData().candidate;
+    expect(afterCandidate.role).toBe(candidateBefore.role);
+    expect(afterCandidate.monthlyCompensationInr).toBe(candidateBefore.monthlyCompensationInr);
+
+    // Delete both hikes cleanly
+    expect(await deleteTaxhoaHikeAction(second.hike.id)).toEqual({ ok: true });
+    expect(await deleteTaxhoaHikeAction(first.hike.id)).toEqual({ ok: true });
+    expect((await deleteTaxhoaHikeAction(999999)).ok).toBe(false);
+    expect(getTaxhoaData().hikes).toEqual([]);
   });
 });

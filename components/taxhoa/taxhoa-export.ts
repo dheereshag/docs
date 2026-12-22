@@ -1,7 +1,11 @@
 import { toSafeFileSegment } from "@/lib/candidates/format";
-import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
+import {
+  deriveOfferDeadline,
+  formatSalaryInr,
+  getTaxhoaHikePdfFileName,
+} from "@/lib/taxhoa/format";
 import type { CandidateDTO } from "@/lib/types/candidate";
-import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import type { TaxhoaHikeDTO, TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 export type TaxhoaSectionKey = "candidate" | "offer" | "tenure";
@@ -84,4 +88,26 @@ export async function exportTaxhoaLettersPdf(params: {
   return targets.length === 1
     ? `Exported ${targets[0]?.subject ?? "letter"} PDF.`
     : `Exported ${targets.length} TaxHoa PDFs.`;
+}
+
+export async function exportTaxhoaHikesPdf(params: {
+  targets: TaxhoaHikeDTO[];
+  taxhoa: TaxhoaSettingsDTO;
+  candidate: CandidateDTO;
+}): Promise<string> {
+  const { targets, taxhoa, candidate } = params;
+  const [{ loadBrowserAssets, loadBrowserTaxhoaFonts }, { buildTaxhoaHikePdf }] = await Promise.all(
+    [import("@/lib/pdf/browser-assets"), import("@/lib/pdf/taxhoa")],
+  );
+  const [assets, fonts] = await Promise.all([
+    loadBrowserAssets([...TAXHOA_ASSET_PATHS]),
+    loadBrowserTaxhoaFonts(),
+  ]);
+  for (const hike of targets) {
+    const doc = buildTaxhoaHikePdf({ hike, taxhoa, assets, fonts });
+    doc.save(getTaxhoaHikePdfFileName(candidate.fullName, hike.effectiveDateIso));
+  }
+  return targets.length === 1
+    ? `Exported hike letter effective ${targets[0]?.effectiveDate ?? ""}.`
+    : `Exported ${targets.length} hike letter PDFs.`;
 }

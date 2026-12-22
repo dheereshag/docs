@@ -3,6 +3,7 @@ import {
   drawTaxhoaHeaderAndFooter,
   drawTaxhoaRichParagraph,
   drawTaxhoaSignatoryBlock,
+  drawTaxhoaSummaryTable,
   drawTaxhoaTextLine,
   registerTaxhoaFonts,
   setTaxhoaStyle,
@@ -11,36 +12,49 @@ import {
   TAXHOA_TEXT,
 } from "./taxhoa-layout";
 import {
+  buildTaxhoaHikeLetterDocument,
   buildTaxhoaLetterDocument,
   TAXHOA_CONTENT_TOP,
   TAXHOA_LAYOUT as L,
+  type TaxhoaLetterDocument,
 } from "@/lib/taxhoa/letter-content";
 import { parseTaxhoaDate, pickWorkingHoursCreationDate } from "@/lib/taxhoa/format";
-import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import type { TaxhoaHikeDTO, TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import type { PdfAssetMap, PdfFontMap } from "./types";
 
-export function buildTaxhoaPdf(params: {
-  letter: TaxhoaLetterDTO;
+function renderTaxhoaDocument(params: {
+  model: TaxhoaLetterDocument;
+  title: string;
+  subject: string;
+  metadataDateIso: string;
   taxhoa: TaxhoaSettingsDTO;
   assets: PdfAssetMap;
   fonts?: PdfFontMap;
   rng?: () => number;
 }): jsPDF {
-  const { letter, taxhoa, assets, fonts: customFonts, rng } = params;
+  const {
+    model,
+    title,
+    subject,
+    metadataDateIso,
+    taxhoa,
+    assets,
+    fonts: customFonts,
+    rng,
+  } = params;
   const doc = new jsPDF({ orientation: "portrait", unit: "pt", format: "a4", compress: true });
   const fonts = registerTaxhoaFonts(doc, customFonts);
-  const model = buildTaxhoaLetterDocument(letter, taxhoa);
   const { marginX, page, gap } = L;
   const contentWidth = page.width - marginX * 2;
 
   doc.setProperties({
-    title: `${letter.titlePrefix}${taxhoa.candidate.fullName}`,
+    title,
     author: taxhoa.pdfAuthor,
     creator: taxhoa.pdfCreator,
-    subject: letter.subject,
+    subject,
   });
 
-  const parsedCreation = parseTaxhoaDate(model.headerDate) ?? new Date(letter.metadataDateIso);
+  const parsedCreation = parseTaxhoaDate(model.headerDate) ?? new Date(metadataDateIso);
   doc.setCreationDate(pickWorkingHoursCreationDate(parsedCreation, rng));
 
   drawTaxhoaHeaderAndFooter({ doc, fonts, taxhoa, headerDate: model.headerDate, assets });
@@ -103,7 +117,7 @@ export function buildTaxhoaPdf(params: {
         fontSize: block.fontSize,
         lineHeight: block.lineHeight,
       });
-    } else {
+    } else if (block.kind === "bullets") {
       setTaxhoaStyle(doc, fonts, "semibold", block.fontSize, TAXHOA_INK);
       drawTaxhoaTextLine(doc, block.label, marginX, top, block.lineHeight);
       top += block.lineHeight + gap.xs;
@@ -118,6 +132,17 @@ export function buildTaxhoaPdf(params: {
         }
         if (i < block.items.length - 1) top += gap.xs;
       });
+    } else {
+      top = drawTaxhoaSummaryTable({
+        doc,
+        fonts,
+        columns: block.columns,
+        rows: block.rows,
+        footnote: block.footnote,
+        x: marginX,
+        top,
+        maxWidth: contentWidth,
+      });
     }
     top += block.spaceAfter;
   }
@@ -129,4 +154,44 @@ export function buildTaxhoaPdf(params: {
   drawTaxhoaSignatoryBlock({ doc, fonts, taxhoa, assets, top });
 
   return doc;
+}
+
+export function buildTaxhoaPdf(params: {
+  letter: TaxhoaLetterDTO;
+  taxhoa: TaxhoaSettingsDTO;
+  assets: PdfAssetMap;
+  fonts?: PdfFontMap;
+  rng?: () => number;
+}): jsPDF {
+  const { letter, taxhoa, assets, fonts, rng } = params;
+  return renderTaxhoaDocument({
+    model: buildTaxhoaLetterDocument(letter, taxhoa),
+    title: `${letter.titlePrefix}${taxhoa.candidate.fullName}`,
+    subject: letter.subject,
+    metadataDateIso: letter.metadataDateIso,
+    taxhoa,
+    assets,
+    fonts,
+    rng,
+  });
+}
+
+export function buildTaxhoaHikePdf(params: {
+  hike: TaxhoaHikeDTO;
+  taxhoa: TaxhoaSettingsDTO;
+  assets: PdfAssetMap;
+  fonts?: PdfFontMap;
+  rng?: () => number;
+}): jsPDF {
+  const { hike, taxhoa, assets, fonts, rng } = params;
+  return renderTaxhoaDocument({
+    model: buildTaxhoaHikeLetterDocument(hike, taxhoa),
+    title: `${hike.subject} - ${taxhoa.candidate.fullName}`,
+    subject: `${hike.subject} (${hike.effectiveDate})`,
+    metadataDateIso: hike.metadataDateIso,
+    taxhoa,
+    assets,
+    fonts,
+    rng,
+  });
 }

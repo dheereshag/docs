@@ -10,6 +10,29 @@ export interface TaxhoaLetterDTO {
   metadataDateIso: string;
 }
 
+export interface TaxhoaHikeDTO {
+  id: number;
+  settingsId: number;
+  letterDate: string;
+  effectiveDate: string;
+  effectiveDateIso: string;
+  previousCompensationInr: number | null;
+  resolvedPreviousCompensationInr: number;
+  previousCompensationSource: "override" | "offer" | "unpaid-intern" | "prior-hike";
+  revisedCompensationInr: number;
+  increaseInr: number;
+  increasePercent: number | null;
+  previousAnnualInr: number;
+  revisedAnnualInr: number;
+  increaseAnnualInr: number;
+  previousRole: string;
+  newRole: string | null;
+  note: string | null;
+  metadataDateIso: string;
+  pdfFileNamePrefix: string;
+  subject: string;
+}
+
 export interface TaxhoaSettingsDTO {
   id: number;
   candidateId: number;
@@ -38,4 +61,5 @@ export interface TaxhoaSettingsDTO {
   pdfCreator: string;
   pdfProducer: string;
   letters: TaxhoaLetterDTO[];
+  hikes: TaxhoaHikeDTO[];
 }

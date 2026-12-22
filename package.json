@@ -21,7 +21,8 @@
     "db:studio": "drizzle-kit studio --config=drizzle.config.ts",
     "build:invoice": "tsx scripts/generate-invoices.ts",
     "build:bank": "tsx scripts/generate-bank.ts",
-    "build:taxhoa": "tsx scripts/generate-taxhoa.ts"
+    "build:taxhoa": "tsx scripts/generate-taxhoa.ts",
+    "build:attentive": "tsx scripts/generate-attentive.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

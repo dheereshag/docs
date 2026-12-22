@@ -5,6 +5,7 @@ import {
   BankIcon,
   Delete02Icon,
   File01Icon,
+  File02Icon,
   Invoice01Icon,
   PencilEdit02Icon,
   PlusSignIcon,
@@ -75,7 +76,10 @@ export function CandidateManager({
       <div className="grid gap-4 md:grid-cols-2">
         {candidates.map((candidate) => {
           const totalRefs =
-            candidate.usage.taxhoa + candidate.usage.invoices + candidate.usage.banks;
+            candidate.usage.taxhoa +
+            candidate.usage.attentive +
+            candidate.usage.invoices +
+            candidate.usage.banks;
           const isDeleting = pending && deletingId === candidate.id;
 
           return (
@@ -113,6 +117,10 @@ export function CandidateManager({
                       <span>TaxHoa: {candidate.usage.taxhoa}</span>
                     </Badge>
                     <Badge variant="outline">
+                      <HugeiconsIcon icon={File02Icon} data-icon="inline-start" />
+                      <span>Attentive: {candidate.usage.attentive}</span>
+                    </Badge>
+                    <Badge variant="outline">
                       <HugeiconsIcon icon={Invoice01Icon} data-icon="inline-start" />
                       <span>Invoices: {candidate.usage.invoices}</span>
                     </Badge>
@@ -142,7 +150,7 @@ export function CandidateManager({
                       disabled={totalRefs > 0 || isDeleting}
                       title={
                         totalRefs > 0
-                          ? "Reassign TaxHoa, Invoices, and Bank profiles before deleting"
+                          ? "Reassign TaxHoa, Attentive, Invoices, and Bank profiles before deleting"
                           : "Delete candidate"
                       }
                       onClick={() => handleDelete(candidate)}

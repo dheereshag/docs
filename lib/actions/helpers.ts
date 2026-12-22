@@ -45,6 +45,8 @@ export function isSqliteForeignKeyError(err: unknown): boolean {
 export function revalidateAllModules(): void {
   revalidatePath("/");
   revalidatePath("/taxhoa");
+  revalidatePath("/attentive");
+  revalidatePath("/attentive/preview");
   revalidatePath("/invoices");
   revalidatePath("/banks");
 }

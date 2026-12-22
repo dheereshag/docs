@@ -1,10 +1,12 @@
 import { formatCandidateCityStatePin } from "@/lib/candidates/format";
 import {
   buildExperienceLetterBlocks,
+  buildHikeLetterBlocks,
   buildOfferLetterBlocks,
   buildRelievingLetterBlocks,
 } from "./letter-templates";
-import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import { TAXHOA_HIKE_SUBJECT } from "./format";
+import type { TaxhoaHikeDTO, TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 
 export const TAXHOA_LAYOUT = {
   page: { width: 595, height: 842 },
@@ -57,12 +59,25 @@ interface TaxhoaTextMetrics {
   spaceAfter: number;
 }
 
+export interface TaxhoaTableRow {
+  label: string;
+  previous: string;
+  revised: string;
+  highlight?: boolean;
+}
+
 export type TaxhoaDocumentBlock =
   | ({ kind: "paragraph"; runs: TaxhoaTextRun[] } & TaxhoaTextMetrics)
-  | ({ kind: "bullets"; label: string; items: string[] } & TaxhoaTextMetrics);
+  | ({ kind: "bullets"; label: string; items: string[] } & TaxhoaTextMetrics)
+  | ({
+      kind: "table";
+      columns: readonly [string, string, string];
+      rows: TaxhoaTableRow[];
+      footnote?: string;
+    } & TaxhoaTextMetrics);
 
 export interface TaxhoaLetterDocument {
-  slug: TaxhoaLetterDTO["slug"];
+  slug: TaxhoaLetterDTO["slug"] | "hike";
   headerDate: string;
   recipientLines?: string[];
   subjectBanner?: {
@@ -127,6 +142,32 @@ export function buildTaxhoaLetterDocument(
       letter.slug === "experience"
         ? buildExperienceLetterBlocks(taxhoa, { bodyRelaxed, gap })
         : buildRelievingLetterBlocks(taxhoa, { bodyRelaxed, gap }),
+    closing: "Sincerely,",
+  };
+}
+
+export function buildTaxhoaHikeLetterDocument(
+  hike: TaxhoaHikeDTO,
+  taxhoa: TaxhoaSettingsDTO,
+): TaxhoaLetterDocument {
+  const { candidate } = taxhoa;
+  const { body, gap } = TAXHOA_LAYOUT;
+
+  return {
+    slug: "hike",
+    headerDate: hike.letterDate,
+    recipientLines: [
+      "To,",
+      candidate.fullName,
+      candidate.addressLine1,
+      formatCandidateCityStatePin(candidate),
+    ],
+    subjectBanner: {
+      prefix: "Subject: ",
+      highlight: TAXHOA_HIKE_SUBJECT,
+    },
+    salutation: `Dear ${candidate.firstName},`,
+    blocks: buildHikeLetterBlocks(hike, taxhoa, { body, gap }),
     closing: "Sincerely,",
   };
 }

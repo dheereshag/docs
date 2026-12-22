@@ -2,6 +2,7 @@ import type { jsPDF } from "jspdf";
 import {
   TAXHOA_HEADER_RULE_Y,
   TAXHOA_LAYOUT as L,
+  type TaxhoaTableRow,
   type TaxhoaTextRun,
 } from "@/lib/taxhoa/letter-content";
 import type { TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
@@ -151,4 +152,122 @@ export function drawTaxhoaSignatoryBlock(params: {
     drawTaxhoaTextLine(doc, line, marginX, metaTop, S.meta.lineHeight);
     metaTop += S.meta.lineHeight;
   }
+}
+
+export function drawTaxhoaSummaryTable(params: {
+  doc: jsPDF;
+  fonts: ResolvedTaxhoaFonts;
+  columns: readonly [string, string, string];
+  rows: TaxhoaTableRow[];
+  footnote?: string;
+  x: number;
+  top: number;
+  maxWidth: number;
+}): number {
+  const { doc, fonts, columns, rows, footnote, x, top, maxWidth } = params;
+  const padX = 10;
+  const padY = 6;
+  const colWidths = [maxWidth * 0.42, maxWidth * 0.28, maxWidth * 0.3];
+  const colX = [x, x + colWidths[0], x + colWidths[0] + colWidths[1]];
+  const headerHeight = 25;
+  const headerFontSize = 8.5;
+  const cellFontSize = 9.25;
+  const cellLineHeight = 12.5;
+
+  let cursorY = top;
+
+  // Header band
+  doc.setFillColor(240, 253, 250);
+  doc.rect(x, cursorY, maxWidth, headerHeight, "F");
+  setTaxhoaStyle(doc, fonts, "semibold", headerFontSize, TAXHOA_INK);
+  drawTaxhoaTextLine(doc, columns[0], colX[0] + padX, cursorY, headerHeight, "left");
+  drawTaxhoaTextLine(doc, columns[1], colX[2] - padX, cursorY, headerHeight, "right");
+  drawTaxhoaTextLine(doc, columns[2], x + maxWidth - padX, cursorY, headerHeight, "right");
+  cursorY += headerHeight;
+
+  doc.setDrawColor(TAXHOA_ACCENT[0], TAXHOA_ACCENT[1], TAXHOA_ACCENT[2]);
+  doc.setLineWidth(1);
+  doc.line(x, cursorY, x + maxWidth, cursorY);
+
+  rows.forEach((row, index) => {
+    setTaxhoaStyle(doc, fonts, row.highlight ? "semibold" : "normal", cellFontSize, TAXHOA_INK);
+    const labelLines: string[] = doc.splitTextToSize(row.label, colWidths[0] - padX * 2);
+    const prevLines: string[] = doc.splitTextToSize(row.previous, colWidths[1] - padX * 2);
+    const revLines: string[] = doc.splitTextToSize(row.revised, colWidths[2] - padX * 2);
+    const lineCount = Math.max(labelLines.length, prevLines.length, revLines.length, 1);
+    const rowHeight = Math.max(24, lineCount * cellLineHeight + padY * 2);
+
+    if (row.highlight) {
+      doc.setFillColor(248, 250, 252);
+      doc.rect(x, cursorY, maxWidth, rowHeight, "F");
+    }
+
+    const blockHeight = lineCount * cellLineHeight;
+    const textStartTop = cursorY + (rowHeight - blockHeight) / 2;
+
+    setTaxhoaStyle(doc, fonts, row.highlight ? "semibold" : "medium", cellFontSize, TAXHOA_INK);
+    labelLines.forEach((line, i) => {
+      drawTaxhoaTextLine(
+        doc,
+        line,
+        colX[0] + padX,
+        textStartTop + i * cellLineHeight,
+        cellLineHeight,
+      );
+    });
+
+    setTaxhoaStyle(doc, fonts, row.highlight ? "medium" : "normal", cellFontSize, TAXHOA_TEXT);
+    prevLines.forEach((line, i) => {
+      drawTaxhoaTextLine(
+        doc,
+        line,
+        colX[2] - padX,
+        textStartTop + i * cellLineHeight,
+        cellLineHeight,
+        "right",
+      );
+    });
+
+    setTaxhoaStyle(
+      doc,
+      fonts,
+      row.highlight ? "semibold" : "medium",
+      cellFontSize,
+      row.highlight ? TAXHOA_ACCENT : TAXHOA_INK,
+    );
+    revLines.forEach((line, i) => {
+      drawTaxhoaTextLine(
+        doc,
+        line,
+        x + maxWidth - padX,
+        textStartTop + i * cellLineHeight,
+        cellLineHeight,
+        "right",
+      );
+    });
+
+    cursorY += rowHeight;
+    if (index < rows.length - 1) {
+      doc.setDrawColor(TAXHOA_RULE[0], TAXHOA_RULE[1], TAXHOA_RULE[2]);
+      doc.setLineWidth(0.6);
+      doc.line(x, cursorY, x + maxWidth, cursorY);
+    }
+  });
+
+  // Outer border
+  doc.setDrawColor(TAXHOA_RULE[0], TAXHOA_RULE[1], TAXHOA_RULE[2]);
+  doc.setLineWidth(0.75);
+  doc.rect(x, top, maxWidth, cursorY - top, "S");
+
+  if (footnote) {
+    cursorY += 6;
+    setTaxhoaStyle(doc, fonts, "normal", 8, TAXHOA_MUTED);
+    const wrapped: string[] = doc.splitTextToSize(footnote, maxWidth);
+    for (const line of wrapped) {
+      drawTaxhoaTextLine(doc, line, x, cursorY, 11);
+      cursorY += 11;
+    }
+  }
+
+  return cursorY;
 }

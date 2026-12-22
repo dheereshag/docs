@@ -1,7 +1,10 @@
 import { addDays, format, isAfter, isValid, parse, startOfDay } from "date-fns";
+import { toSafeFileSegment } from "@/lib/candidates/format";
 
 export const TAXHOA_DATE_FORMAT = "MMMM dd, yyyy";
 export const TAXHOA_OFFER_DEADLINE_DAYS = 3;
+export const TAXHOA_HIKE_PDF_PREFIX = "Salary_Revision_Letter_";
+export const TAXHOA_HIKE_SUBJECT = "Salary Revision Letter";
 
 export function formatSalaryInr(amount: number): string {
   return `INR ${Number(amount).toLocaleString("en-IN")}`;
@@ -63,4 +66,31 @@ export function isStrictlyLaterTaxhoaDate(later: string, earlier: string): boole
     return false;
   }
   return isAfter(startOfDay(parsedLater), startOfDay(parsedEarlier));
+}
+
+export function isOnOrBeforeTaxhoaDate(earlier: string, later: string): boolean {
+  const parsedEarlier = parseTaxhoaDate(earlier);
+  const parsedLater = parseTaxhoaDate(later);
+  if (!parsedEarlier || !parsedLater) {
+    return false;
+  }
+  return !isAfter(startOfDay(parsedEarlier), startOfDay(parsedLater));
+}
+
+export function toTaxhoaDateIso(raw: string | null | undefined): string | undefined {
+  const parsed = parseTaxhoaDate(raw);
+  return parsed ? format(parsed, "yyyy-MM-dd") : undefined;
+}
+
+export function formatHikePercent(percent: number | null): string {
+  if (percent === null || !Number.isFinite(percent)) {
+    return "New";
+  }
+  const rounded = Math.round(percent * 10) / 10;
+  const formatted = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+  return `${rounded > 0 ? "+" : ""}${formatted}%`;
+}
+
+export function getTaxhoaHikePdfFileName(fullName: string, effectiveDateIso: string): string {
+  return `${TAXHOA_HIKE_PDF_PREFIX}${toSafeFileSegment(fullName)}_${effectiveDateIso}.pdf`;
 }

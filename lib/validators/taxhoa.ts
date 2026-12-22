@@ -1,6 +1,12 @@
 import * as z from "zod";
 import { collapseWhitespace } from "@/lib/candidates/format";
-import { isStrictlyLaterTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
+import {
+  isOnOrBeforeTaxhoaDate,
+  isStrictlyLaterTaxhoaDate,
+  parseTaxhoaDate,
+  toTaxhoaDateIso,
+} from "@/lib/taxhoa/format";
+import { resolveHikeBaselineForDate, type RawTaxhoaHike } from "@/lib/taxhoa/hikes";
 
 function requiredTaxhoaDate(label: string) {
   return z
@@ -116,3 +122,144 @@ export const taxhoaSettingsSchema = z
   });
 
 export type TaxhoaSettingsFormValues = z.input<typeof taxhoaSettingsSchema>;
+
+function optionalTrimmedText(label: string, maxLength: number) {
+  return z
+    .union([z.string(), z.null()])
+    .optional()
+    .transform((val): string | null => {
+      if (val === null || val === undefined) return null;
+      const cleaned = collapseWhitespace(val);
+      return cleaned.length === 0 ? null : cleaned;
+    })
+    .refine((val) => val === null || val.length <= maxLength, {
+      error: `${label} must be ${maxLength} characters or fewer`,
+    });
+}
+
+function optionalNullableCompensation(label: string) {
+  return z
+    .union([z.number(), z.string(), z.null()])
+    .optional()
+    .transform((val, ctx): number | null => {
+      if (val === null || val === undefined) return null;
+      if (typeof val === "string") {
+        const cleaned = val.trim();
+        if (cleaned.length === 0) return null;
+        const parsed = Number(cleaned);
+        if (!Number.isFinite(parsed)) {
+          ctx.addIssue({
+            code: "custom",
+            message: `${label} must be a valid number`,
+          });
+          return z.NEVER;
+        }
+        return parsed;
+      }
+      if (!Number.isFinite(val)) {
+        return null;
+      }
+      return val;
+    })
+    .refine((val) => val === null || Number.isInteger(val), {
+      error: `${label} must be a whole number in INR`,
+    })
+    .refine((val) => val === null || val >= 0, {
+      error: `${label} cannot be negative`,
+    })
+    .refine((val) => val === null || val <= 100000000, {
+      error: `${label} exceeds limit`,
+    });
+}
+
+export const taxhoaHikeSchema = z.object({
+  id: z.int().positive().optional(),
+  settingsId: z
+    .int({ error: "TaxHoa settings reference is required" })
+    .positive({ error: "TaxHoa settings reference is required" }),
+  letterDate: requiredTaxhoaDate("Letter date"),
+  effectiveDate: requiredTaxhoaDate("Effective date"),
+  previousCompensationInr: optionalNullableCompensation("Previous salary override"),
+  revisedCompensationInr: z
+    .number({ error: "Revised salary must be a number" })
+    .int({ error: "Revised salary must be a whole number in INR" })
+    .min(1000, { error: "Revised salary must be at least INR 1,000" })
+    .max(100000000, { error: "Revised salary exceeds limit" }),
+  newRole: optionalTrimmedText("New role / designation", 100),
+  note: optionalTrimmedText("Note / reason", 400),
+});
+
+export type TaxhoaHikeFormValues = z.input<typeof taxhoaHikeSchema>;
+export type TaxhoaHikeParsedValues = z.output<typeof taxhoaHikeSchema>;
+
+export function validateTaxhoaHikeAgainstSettings(params: {
+  hike: TaxhoaHikeParsedValues;
+  settings: {
+    joiningDate: string;
+    relievingDate: string | null;
+    offerCompensationInr: number;
+    isUnpaidIntern: boolean;
+    candidateRole: string;
+  };
+  existingHikes: Array<
+    Pick<
+      RawTaxhoaHike,
+      "id" | "effectiveDate" | "effectiveDateIso" | "revisedCompensationInr" | "newRole"
+    >
+  >;
+}): { ok: true; effectiveDateIso: string } | { ok: false; error: string } {
+  const { hike, settings, existingHikes } = params;
+  const effectiveDateIso = toTaxhoaDateIso(hike.effectiveDate);
+  if (!effectiveDateIso) {
+    return { ok: false, error: "Effective date must be a valid date." };
+  }
+
+  if (!isStrictlyLaterTaxhoaDate(hike.effectiveDate, settings.joiningDate)) {
+    return {
+      ok: false,
+      error: `Effective date must be strictly later than joining date (${settings.joiningDate}).`,
+    };
+  }
+
+  if (
+    settings.relievingDate !== null &&
+    !isOnOrBeforeTaxhoaDate(hike.effectiveDate, settings.relievingDate)
+  ) {
+    return {
+      ok: false,
+      error: `Effective date must be on or before relieving date (${settings.relievingDate}).`,
+    };
+  }
+
+  const baseline = resolveHikeBaselineForDate({
+    effectiveDateIso,
+    excludeHikeId: hike.id,
+    existingHikes,
+    context: {
+      offerCompensationInr: settings.offerCompensationInr,
+      isUnpaidIntern: settings.isUnpaidIntern,
+      candidateRole: settings.candidateRole,
+    },
+  });
+
+  const resolvedPrevious =
+    hike.previousCompensationInr !== null
+      ? hike.previousCompensationInr
+      : baseline.autoPreviousCompensationInr;
+
+  if (hike.revisedCompensationInr < resolvedPrevious) {
+    return {
+      ok: false,
+      error: `Revised salary cannot be lower than previous salary (INR ${resolvedPrevious.toLocaleString("en-IN")}).`,
+    };
+  }
+
+  if (hike.revisedCompensationInr === resolvedPrevious && !hike.newRole && !hike.note) {
+    return {
+      ok: false,
+      error: "Revised salary must exceed previous salary unless a new role or note is provided.",
+    };
+  }
+
+  return { ok: true, effectiveDateIso };
+}

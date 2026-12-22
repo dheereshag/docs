@@ -1,4 +1,4 @@
-import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { candidates } from "../candidates/schema";
 
 export const taxhoaSettings = sqliteTable(
@@ -34,5 +34,29 @@ export const taxhoaLetters = sqliteTable(
   (t) => [index("taxhoa_letters_settings_id_idx").on(t.settingsId, t.id)],
 );
 
+export const taxhoaHikes = sqliteTable(
+  "taxhoa_hikes",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    settingsId: integer("settings_id")
+      .notNull()
+      .references(() => taxhoaSettings.id, { onDelete: "cascade" }),
+    letterDate: text("letter_date").notNull(),
+    effectiveDate: text("effective_date").notNull(),
+    effectiveDateIso: text("effective_date_iso").notNull(),
+    previousCompensationInr: integer("previous_compensation_inr"),
+    revisedCompensationInr: integer("revised_compensation_inr").notNull(),
+    newRole: text("new_role"),
+    note: text("note"),
+    metadataDateIso: text("metadata_date_iso").notNull(),
+  },
+  (t) => [
+    uniqueIndex("taxhoa_hikes_settings_effective_uidx").on(t.settingsId, t.effectiveDateIso),
+    index("taxhoa_hikes_settings_id_idx").on(t.settingsId, t.id),
+  ],
+);
+
 export type TaxhoaSettingsRow = typeof taxhoaSettings.$inferSelect;
 export type TaxhoaLetterRow = typeof taxhoaLetters.$inferSelect;
+export type TaxhoaHikeRow = typeof taxhoaHikes.$inferSelect;
+export type NewTaxhoaHikeRow = typeof taxhoaHikes.$inferInsert;

@@ -1,7 +1,13 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { ArrowRight01Icon, BankIcon, File01Icon, Invoice01Icon } from "@hugeicons/core-free-icons";
+import {
+  ArrowRight01Icon,
+  BankIcon,
+  File01Icon,
+  File02Icon,
+  Invoice01Icon,
+} from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { CandidateManager } from "@/components/candidates/candidate-manager";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -14,6 +20,12 @@ const MODULES = [
     title: "TaxHoa HR Letters",
     description: "Offer, Experience, and Relieving letters with date range scheduling.",
     icon: File01Icon,
+  },
+  {
+    href: "/attentive",
+    title: "Attentive Offer Letter",
+    description: "2-page Employment Offer & Annexure-1 with live CTC breakdown.",
+    icon: File02Icon,
   },
   {
     href: "/invoices",
@@ -43,12 +55,12 @@ export default function HomePage(): React.JSX.Element {
           Document Studio
         </h1>
         <p className="text-sm text-muted-foreground">
-          Manage candidate profiles and export TaxHoa letters, monthly invoices, and bank
-          statements.
+          Manage candidate profiles and export TaxHoa letters, Attentive offers, monthly invoices,
+          and bank statements.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         {MODULES.map((mod) => (
           <Link key={mod.href} href={mod.href} className="group block">
             <Card className="flex h-full flex-col justify-between transition-colors group-hover:border-primary/40 group-hover:bg-accent/30">

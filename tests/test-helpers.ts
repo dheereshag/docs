@@ -120,6 +120,38 @@ export const STUDIO_SCHEMA_SQL = `
     metadata_date_iso TEXT NOT NULL
   );
 
+  CREATE TABLE taxhoa_hikes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    settings_id INTEGER NOT NULL REFERENCES taxhoa_settings(id) ON DELETE CASCADE,
+    letter_date TEXT NOT NULL,
+    effective_date TEXT NOT NULL,
+    effective_date_iso TEXT NOT NULL,
+    previous_compensation_inr INTEGER,
+    revised_compensation_inr INTEGER NOT NULL,
+    new_role TEXT,
+    note TEXT,
+    metadata_date_iso TEXT NOT NULL
+  );
+
+  CREATE TABLE attentive_settings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    candidate_id INTEGER NOT NULL REFERENCES candidates(id) ON DELETE RESTRICT,
+    offer_date TEXT NOT NULL,
+    reference_no TEXT NOT NULL,
+    designation TEXT NOT NULL,
+    department TEXT NOT NULL,
+    location TEXT NOT NULL,
+    joining_date TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    address_override TEXT NOT NULL,
+    annual_fixed_ctc INTEGER NOT NULL DEFAULT 1900000,
+    performance_bonus INTEGER NOT NULL DEFAULT 100000,
+    flexi_meal_inr INTEGER NOT NULL DEFAULT 0,
+    flexi_fuel_inr INTEGER NOT NULL DEFAULT 0,
+    flexi_gift_inr INTEGER NOT NULL DEFAULT 0,
+    probation_months INTEGER NOT NULL DEFAULT 2
+  );
+
   CREATE UNIQUE INDEX candidates_tax_id_uidx ON candidates(tax_id);
   CREATE INDEX candidates_name_idx ON candidates(last_name, first_name);
   CREATE INDEX banks_candidate_idx ON banks(candidate_id);
@@ -135,4 +167,7 @@ export const STUDIO_SCHEMA_SQL = `
   CREATE UNIQUE INDEX invoices_settings_invoice_no_uidx ON invoices(settings_id, invoice_no);
   CREATE INDEX taxhoa_settings_candidate_idx ON taxhoa_settings(candidate_id);
   CREATE INDEX taxhoa_letters_settings_id_idx ON taxhoa_letters(settings_id, id);
+  CREATE UNIQUE INDEX taxhoa_hikes_settings_effective_uidx ON taxhoa_hikes(settings_id, effective_date_iso);
+  CREATE INDEX taxhoa_hikes_settings_id_idx ON taxhoa_hikes(settings_id, id);
+  CREATE INDEX attentive_settings_candidate_idx ON attentive_settings(candidate_id);
 `;

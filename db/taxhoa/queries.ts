@@ -2,6 +2,7 @@ import { getStudioDb, type StudioDbClient } from "../index";
 import { toCandidateDto } from "../candidates/queries";
 import { TAXHOA_FIXED } from "@/lib/taxhoa/constants";
 import { deriveOfferDeadline, formatSalaryInr } from "@/lib/taxhoa/format";
+import { resolveTaxhoaHikes } from "@/lib/taxhoa/hikes";
 import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 
 function parseLetterSlug(slug: string): TaxhoaLetterDTO["slug"] {
@@ -17,6 +18,7 @@ export function getTaxhoaData(db: StudioDbClient = getStudioDb()): TaxhoaSetting
       with: {
         candidate: true,
         letters: { orderBy: { id: "asc" } },
+        hikes: { orderBy: { effectiveDateIso: "asc", id: "asc" } },
       },
     })
     .sync();
@@ -44,5 +46,13 @@ export function getTaxhoaData(db: StudioDbClient = getStudioDb()): TaxhoaSetting
       ...l,
       slug: parseLetterSlug(l.slug),
     })),
+    hikes: resolveTaxhoaHikes({
+      hikes: row.hikes,
+      context: {
+        offerCompensationInr: row.offerCompensationInr,
+        isUnpaidIntern: row.isUnpaidIntern,
+        candidateRole: row.candidate.role,
+      },
+    }),
   };
 }

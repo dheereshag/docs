@@ -7,6 +7,7 @@ import {
   BankIcon,
   Database01Icon,
   File01Icon,
+  File02Icon,
   Home01Icon,
   Invoice01Icon,
 } from "@hugeicons/core-free-icons";
@@ -18,6 +19,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/", label: "Overview", icon: Home01Icon },
   { href: "/taxhoa", label: "Tax & Offer", icon: File01Icon },
+  { href: "/attentive", label: "Attentive", icon: File02Icon },
   { href: "/invoices", label: "Invoices", icon: Invoice01Icon },
   { href: "/banks", label: "Bank Statements", icon: BankIcon },
 ] as const;

@@ -8,6 +8,7 @@ import { updateTaxhoaSettingsAction } from "@/app/actions/taxhoa";
 import { TaxhoaConfigForm } from "@/components/taxhoa/taxhoa-config-form";
 import {
   buildLiveTaxhoaSettings,
+  exportTaxhoaHikesPdf,
   exportTaxhoaLettersPdf,
   TAXHOA_FIELD_TO_SECTION,
   toTaxhoaDefaultValues,
@@ -15,13 +16,14 @@ import {
 } from "@/components/taxhoa/taxhoa-export";
 import { TaxhoaExportsCard } from "@/components/taxhoa/taxhoa-exports-card";
 import { TaxhoaHeader } from "@/components/taxhoa/taxhoa-header";
+import { TaxhoaHikesCard } from "@/components/taxhoa/taxhoa-hikes-card";
 import { StatusBanner } from "@/components/ui/status-banner";
 import { useAsyncAction } from "@/lib/hooks/use-async-action";
 import { useMergedCandidates } from "@/lib/hooks/use-merged-candidates";
 import { formatTaxhoaDate, parseTaxhoaDate } from "@/lib/taxhoa/format";
 import { isTaxhoaLetterReady } from "@/lib/taxhoa/letter-content";
 import type { CandidateDTO } from "@/lib/types/candidate";
-import type { TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import type { TaxhoaHikeDTO, TaxhoaLetterDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 import { taxhoaSettingsSchema, type TaxhoaSettingsFormValues } from "@/lib/validators/taxhoa";
 
 export function TaxhoaWorkspace({
@@ -145,14 +147,62 @@ export function TaxhoaWorkspace({
     }
   }
 
+  async function exportAllPdfs(): Promise<void> {
+    const totalCount = readyLetters.length + taxhoa.hikes.length;
+    if (totalCount === 0) return;
+
+    setDownloadingTarget("all");
+    setErrorMsg(null);
+    try {
+      if (readyLetters.length > 0) {
+        await exportTaxhoaLettersPdf({
+          targets: readyLetters,
+          taxhoa: liveTaxhoa,
+          candidate: selectedCandidate,
+        });
+      }
+      if (taxhoa.hikes.length > 0) {
+        await exportTaxhoaHikesPdf({
+          targets: taxhoa.hikes,
+          taxhoa,
+          candidate: taxhoa.candidate,
+        });
+      }
+      setStatusMsg(`Exported ${totalCount} TaxHoa PDF${totalCount === 1 ? "" : "s"}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
+    } finally {
+      setDownloadingTarget(null);
+    }
+  }
+
+  async function exportHikes(targets: TaxhoaHikeDTO[], targetKey: string): Promise<void> {
+    if (targets.length === 0) return;
+
+    setDownloadingTarget(targetKey);
+    setErrorMsg(null);
+    try {
+      const msg = await exportTaxhoaHikesPdf({
+        targets,
+        taxhoa,
+        candidate: taxhoa.candidate,
+      });
+      setStatusMsg(msg);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to generate PDF.");
+    } finally {
+      setDownloadingTarget(null);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <TaxhoaHeader
         candidateFullName={selectedCandidate.fullName}
-        letterCount={readyLetters.length}
+        letterCount={readyLetters.length + taxhoa.hikes.length}
         downloadingAll={downloadingTarget === "all"}
         downloadingAny={downloadingTarget !== null}
-        onExportAll={() => exportPdfs(readyLetters, "all")}
+        onExportAll={exportAllPdfs}
       />
 
       <StatusBanner errorMsg={errorMsg} statusMsg={statusMsg} />
@@ -178,13 +228,30 @@ export function TaxhoaWorkspace({
           />
         </div>
 
-        <TaxhoaExportsCard
-          letters={taxhoa.letters}
-          liveTaxhoa={liveTaxhoa}
-          candidateFullName={selectedCandidate.fullName}
-          downloadingTarget={downloadingTarget}
-          onExportLetter={(letter) => exportPdfs([letter], letter.slug)}
-        />
+        <div className="flex flex-col gap-6 lg:col-span-7">
+          <TaxhoaExportsCard
+            letters={taxhoa.letters}
+            liveTaxhoa={liveTaxhoa}
+            candidateFullName={selectedCandidate.fullName}
+            downloadingTarget={downloadingTarget}
+            onExportLetter={(letter) => exportPdfs([letter], letter.slug)}
+          />
+
+          <TaxhoaHikesCard
+            taxhoa={taxhoa}
+            settingsDirty={isDirty}
+            downloadingTarget={downloadingTarget}
+            onExportHike={(hike) => exportHikes([hike], `hike-${hike.id}`)}
+            onNotify={(msg) => {
+              setErrorMsg(null);
+              setStatusMsg(msg);
+            }}
+            onError={(msg) => {
+              setStatusMsg(null);
+              setErrorMsg(msg);
+            }}
+          />
+        </div>
       </div>
     </div>
   );

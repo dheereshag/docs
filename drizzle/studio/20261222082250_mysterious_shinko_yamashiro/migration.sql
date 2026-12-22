@@ -1,0 +1,1 @@
+ALTER TABLE `attentive_settings` DROP COLUMN `address_override`;

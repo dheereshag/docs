@@ -7,9 +7,14 @@ import { getTaxhoaData } from "@/db/taxhoa/queries";
 import { buildBankStatementPdf } from "@/lib/pdf/bank-statement";
 import { buildInvoicePdf } from "@/lib/pdf/invoice";
 import { loadNodeAssets, loadNodeTaxhoaFonts } from "@/lib/pdf/node-assets";
-import { buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
+import { buildTaxhoaHikePdf, buildTaxhoaPdf } from "@/lib/pdf/taxhoa";
 import { computeSvgRasterDimensions, PDF_SVG_RASTER_WIDTH } from "@/lib/pdf/types";
-import { buildTaxhoaLetterDocument, isTaxhoaLetterReady } from "@/lib/taxhoa/letter-content";
+import { resolveTaxhoaHikes } from "@/lib/taxhoa/hikes";
+import {
+  buildTaxhoaHikeLetterDocument,
+  buildTaxhoaLetterDocument,
+  isTaxhoaLetterReady,
+} from "@/lib/taxhoa/letter-content";
 import { STUDIO_SCHEMA_SQL } from "./test-helpers";
 
 describe("jsPDF document builders", () => {
@@ -180,6 +185,91 @@ describe("jsPDF document builders", () => {
         expect(fallbackDoc.getNumberOfPages()).toBe(1);
       }
     }
+
+    // 4. TaxHoa Hike / Salary Revision PDFs (promotion + note, unpaid intern conversion, fallback fonts)
+    const [promoHike] = resolveTaxhoaHikes({
+      hikes: [
+        {
+          id: 10,
+          settingsId: taxhoa.id,
+          letterDate: "March 25, 2026",
+          effectiveDate: "April 01, 2026",
+          effectiveDateIso: "2026-04-01",
+          previousCompensationInr: null,
+          revisedCompensationInr: 110400,
+          newRole: "Senior Software Engineer",
+          note: "Recognized for leading core backend architecture and reliability.",
+          metadataDateIso: new Date(2026, 2, 25, 11, 0, 0).toISOString(),
+        },
+      ],
+      context: {
+        offerCompensationInr: 92000,
+        isUnpaidIntern: false,
+        candidateRole: taxhoa.candidate.role,
+      },
+    });
+    const hikeModel = buildTaxhoaHikeLetterDocument(promoHike, taxhoa);
+    expect(hikeModel.subjectBanner?.highlight).toBe("Salary Revision Letter");
+    expect(hikeModel.blocks.some((b) => b.kind === "table")).toBe(true);
+    expect(JSON.stringify(hikeModel.blocks)).toContain("INR 1,10,400");
+    expect(JSON.stringify(hikeModel.blocks)).toContain("+20%");
+    expect(JSON.stringify(hikeModel.blocks)).toContain("Senior Software Engineer");
+    expect(JSON.stringify(hikeModel.blocks)).toContain("leading core backend architecture");
+
+    const hikeDoc = buildTaxhoaHikePdf({
+      hike: promoHike,
+      taxhoa,
+      assets: taxhoaAssets,
+      fonts: taxhoaFonts,
+      rng: (() => {
+        const vals = [0.1, 0.25, 0.5];
+        let idx = 0;
+        return () => vals[idx++] ?? 0;
+      })(),
+    });
+    const hikeBytes = Buffer.from(hikeDoc.output("arraybuffer"));
+    const hikeText = hikeBytes.toString("latin1");
+    expect(hikeBytes.byteLength).toBeLessThan(750_000);
+    expect(hikeText.startsWith("%PDF-")).toBe(true);
+    expect(hikeDoc.getNumberOfPages()).toBe(1);
+    expect(hikeText).toContain("Inter");
+    expect(hikeText).not.toContain("Signature of the Candidate");
+    expect(hikeText).toContain("/CreationDate (D:20260325101530");
+
+    const [internHike] = resolveTaxhoaHikes({
+      hikes: [
+        {
+          id: 11,
+          settingsId: taxhoa.id,
+          letterDate: "January 02, 2026",
+          effectiveDate: "January 05, 2026",
+          effectiveDateIso: "2026-01-05",
+          previousCompensationInr: null,
+          revisedCompensationInr: 45000,
+          newRole: null,
+          note: null,
+          metadataDateIso: new Date(2026, 0, 2, 11, 0, 0).toISOString(),
+        },
+      ],
+      context: {
+        offerCompensationInr: 0,
+        isUnpaidIntern: true,
+        candidateRole: taxhoa.candidate.role,
+      },
+    });
+    const internHikeModel = buildTaxhoaHikeLetterDocument(internHike, {
+      ...taxhoa,
+      isUnpaidIntern: true,
+    });
+    expect(JSON.stringify(internHikeModel.blocks)).toContain("New");
+    expect(JSON.stringify(internHikeModel.blocks)).not.toContain("NaN");
+    expect(JSON.stringify(internHikeModel.blocks)).not.toContain("Infinity");
+    const internHikeFallback = buildTaxhoaHikePdf({
+      hike: internHike,
+      taxhoa: { ...taxhoa, isUnpaidIntern: true },
+      assets: taxhoaAssets,
+    });
+    expect(internHikeFallback.getNumberOfPages()).toBe(1);
 
     sqlite.close();
   }, 15_000);

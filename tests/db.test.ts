@@ -20,16 +20,19 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
       taxhoaSeeded: true,
       invoiceSeeded: true,
       bankSeeded: true,
+      attentiveSeeded: true,
     });
     expect(await seedStudioDatabase(db, { fetchFx: false })).toEqual({
       taxhoaSeeded: false,
       invoiceSeeded: false,
       bankSeeded: false,
+      attentiveSeeded: false,
     });
     expect(await seedStudioDatabase(db, { reset: true, fetchFx: false })).toEqual({
       taxhoaSeeded: true,
       invoiceSeeded: true,
       bankSeeded: true,
+      attentiveSeeded: true,
     });
 
     const allCandidates = getAllCandidates(db);
@@ -75,6 +78,7 @@ describe("Unified SQLite + Drizzle Studio DB with Candidate Foreign Keys", () =>
     expect(taxhoa.benefits).toHaveLength(4);
     expect(taxhoa.internshipBenefits).toHaveLength(4);
     expect(taxhoa.letters).toHaveLength(3);
+    expect(taxhoa.hikes).toEqual([]);
 
     expect(await seedStudioDatabase(db, { resetTransactions: true, fetchFx: false })).toMatchObject(
       {

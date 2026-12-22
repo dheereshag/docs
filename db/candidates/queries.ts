@@ -7,6 +7,7 @@ import type { CandidateDTO } from "@/lib/types/candidate";
 export interface CandidateWithUsageDTO extends CandidateDTO {
   usage: {
     taxhoa: number;
+    attentive: number;
     invoices: number;
     banks: number;
   };
@@ -38,6 +39,7 @@ export function getCandidatesWithUsage(
     .findMany({
       with: {
         taxhoaSettings: { columns: { id: true } },
+        attentiveSettings: { columns: { id: true } },
         invoiceSettings: { columns: { id: true } },
         banks: { columns: { id: true } },
       },
@@ -45,10 +47,11 @@ export function getCandidatesWithUsage(
     })
     .sync();
 
-  return rows.map(({ taxhoaSettings, invoiceSettings, banks, ...candidate }) => ({
+  return rows.map(({ taxhoaSettings, attentiveSettings, invoiceSettings, banks, ...candidate }) => ({
     ...toCandidateDto(candidate),
     usage: {
       taxhoa: taxhoaSettings.length,
+      attentive: attentiveSettings.length,
       invoices: invoiceSettings.length,
       banks: banks.length,
     },

@@ -33,7 +33,7 @@ export function TaxhoaExportsCard({
   onExportLetter: (letter: TaxhoaLetterDTO) => void;
 }): React.JSX.Element {
   return (
-    <Card className="lg:col-span-7">
+    <Card>
       <CardHeader className="border-b">
         <CardTitle className="text-lg font-semibold tracking-tight">PDF Exports</CardTitle>
         <CardDescription>Export individual HR letters for {candidateFullName}.</CardDescription>

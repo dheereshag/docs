@@ -76,7 +76,7 @@ export async function deleteCandidateAction(candidateId: number): Promise<Candid
       return {
         ok: false,
         error:
-          "Cannot delete candidate while referenced by TaxHoa, Invoices, or Bank profiles. Reassign those records first.",
+          "Cannot delete candidate while referenced by TaxHoa, Attentive, Invoices, or Bank profiles. Reassign those records first.",
       };
     }
     return {

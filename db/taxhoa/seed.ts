@@ -1,6 +1,6 @@
 import { getStudioDb, type StudioDbOrTx } from "../index";
 import { ensureDefaultCandidate } from "../candidates/seed";
-import { taxhoaLetters, taxhoaSettings } from "./schema";
+import { taxhoaHikes, taxhoaLetters, taxhoaSettings } from "./schema";
 
 export function seedTaxhoaDatabase(
   db: StudioDbOrTx = getStudioDb(),
@@ -14,6 +14,7 @@ export function seedTaxhoaDatabase(
   }
 
   if (reset) {
+    db.delete(taxhoaHikes).run();
     db.delete(taxhoaLetters).run();
     db.delete(taxhoaSettings).run();
   }

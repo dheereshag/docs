@@ -1,5 +1,6 @@
-import type { TaxhoaDocumentBlock, TaxhoaTextRun } from "./letter-content";
-import type { TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
+import { formatHikePercent, formatSalaryInr } from "./format";
+import type { TaxhoaDocumentBlock, TaxhoaTableRow, TaxhoaTextRun } from "./letter-content";
+import type { TaxhoaHikeDTO, TaxhoaSettingsDTO } from "@/lib/types/taxhoa";
 
 export function buildOfferLetterBlocks(
   taxhoa: TaxhoaSettingsDTO,
@@ -172,4 +173,140 @@ export function buildRelievingLetterBlocks(
       gap.xl,
     ),
   ];
+}
+
+export function buildHikeLetterBlocks(
+  hike: TaxhoaHikeDTO,
+  taxhoa: TaxhoaSettingsDTO,
+  metrics: {
+    body: { fontSize: number; lineHeight: number };
+    gap: { md: number; lg: number };
+  },
+): TaxhoaDocumentBlock[] {
+  const { body, gap } = metrics;
+  const para = (runs: TaxhoaTextRun[], spaceAfter: number = gap.md): TaxhoaDocumentBlock => ({
+    kind: "paragraph",
+    runs,
+    spaceAfter,
+    ...body,
+  });
+
+  const hasIncrease = hike.increaseInr > 0;
+  const hasPromotion = Boolean(hike.newRole);
+  const fromUnpaidIntern = hike.previousCompensationSource === "unpaid-intern";
+
+  let introRuns: TaxhoaTextRun[];
+  if (hasIncrease && hasPromotion && hike.newRole) {
+    introRuns = [
+      {
+        text: `In recognition of your contributions and performance at ${taxhoa.companyShort}, we are pleased to confirm your promotion to `,
+      },
+      { text: hike.newRole, bold: true },
+      { text: " along with a revision to your compensation, effective " },
+      { text: hike.effectiveDate, bold: true },
+      { text: "." },
+    ];
+  } else if (hasIncrease && fromUnpaidIntern) {
+    introRuns = [
+      {
+        text: `In recognition of your contributions during your internship at ${taxhoa.companyShort}, we are pleased to confirm your transition to paid compensation effective `,
+      },
+      { text: hike.effectiveDate, bold: true },
+      { text: "." },
+    ];
+  } else if (hasIncrease) {
+    introRuns = [
+      {
+        text: `In recognition of your contributions and continued performance at ${taxhoa.companyShort}, we are pleased to inform you that your compensation has been revised effective `,
+      },
+      { text: hike.effectiveDate, bold: true },
+      { text: "." },
+    ];
+  } else if (hasPromotion && hike.newRole) {
+    introRuns = [
+      {
+        text: `In recognition of your contributions at ${taxhoa.companyShort}, we are pleased to confirm your updated designation as `,
+      },
+      { text: hike.newRole, bold: true },
+      { text: " effective " },
+      { text: hike.effectiveDate, bold: true },
+      { text: ". Your monthly compensation remains unchanged as summarized below." },
+    ];
+  } else {
+    introRuns = [
+      {
+        text: `This letter confirms the compensation details recorded for your role at ${taxhoa.companyShort}, effective `,
+      },
+      { text: hike.effectiveDate, bold: true },
+      { text: "." },
+    ];
+  }
+
+  const rows: TaxhoaTableRow[] = [];
+  if (hike.newRole) {
+    rows.push({
+      label: "Designation",
+      previous: hike.previousRole,
+      revised: hike.newRole,
+    });
+  }
+  rows.push({
+    label: "Monthly Compensation",
+    previous: formatSalaryInr(hike.resolvedPreviousCompensationInr),
+    revised: formatSalaryInr(hike.revisedCompensationInr),
+    highlight: true,
+  });
+  rows.push({
+    label: "Annualized Compensation",
+    previous: formatSalaryInr(hike.previousAnnualInr),
+    revised: formatSalaryInr(hike.revisedAnnualInr),
+  });
+  if (hasIncrease) {
+    const pct = formatHikePercent(hike.increasePercent);
+    rows.push({
+      label: "Net Monthly Increase",
+      previous: "—",
+      revised:
+        hike.increasePercent === null
+          ? `+${formatSalaryInr(hike.increaseInr)} (${pct})`
+          : `+${formatSalaryInr(hike.increaseInr)} (${pct})`,
+    });
+  }
+  rows.push({
+    label: "Effective Date",
+    previous: "—",
+    revised: hike.effectiveDate,
+  });
+
+  const blocks: TaxhoaDocumentBlock[] = [para(introRuns, gap.md)];
+
+  if (hike.note) {
+    blocks.push(para([{ text: hike.note }], gap.md));
+  }
+
+  blocks.push({
+    kind: "table",
+    columns: ["Component", "Previous", "Revised"],
+    rows,
+    footnote: "Payable monthly in arrears, subject to standard statutory deductions if applicable.",
+    spaceAfter: gap.lg,
+    ...body,
+  });
+
+  blocks.push(
+    para(
+      [
+        {
+          text: `All other terms and conditions of your engagement remain unchanged. If you have any questions regarding this revision, please reach out to `,
+        },
+        { text: taxhoa.supportEmail, bold: true },
+        {
+          text: ". We thank you for your dedication and look forward to your continued growth with us.",
+        },
+      ],
+      gap.lg,
+    ),
+  );
+
+  return blocks;
 }

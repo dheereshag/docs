@@ -1,4 +1,6 @@
 import { getStudioDb, type StudioDbClient } from "./index";
+import { seedAttentiveDatabase } from "./attentive/seed";
+import { attentiveSettings } from "./attentive/schema";
 import { resetBankTransactionsOnly, seedBankDatabase } from "./bank/seed";
 import { bankStatementHistory, bankTransactions, banks } from "./bank/schema";
 import { candidates } from "./candidates/schema";
@@ -6,7 +8,7 @@ import { ensureDefaultCandidate, ensureSecondaryIdfcCandidate } from "./candidat
 import { insertInvoiceSeedRows, prepareInvoiceSeedRates } from "./invoice/seed";
 import { invoiceSettings, invoices } from "./invoice/schema";
 import { seedTaxhoaDatabase } from "./taxhoa/seed";
-import { taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
+import { taxhoaHikes, taxhoaLetters, taxhoaSettings } from "./taxhoa/schema";
 import { DEFAULT_OFFLINE_SEED_RATE, INVOICE_FIXED } from "@/lib/invoice/constants";
 import { generateInvoiceSlipsDraft, getDefaultAnchorDate } from "@/lib/invoice/format";
 
@@ -17,6 +19,7 @@ export async function seedStudioDatabase(
   taxhoaSeeded: boolean;
   invoiceSeeded: boolean;
   bankSeeded: boolean;
+  attentiveSeeded: boolean;
   transactionsReset?: boolean;
 }> {
   const { reset = false, resetTransactions = false, fetchFx = true } = options;
@@ -44,6 +47,8 @@ export async function seedStudioDatabase(
 
   return db.transaction((tx) => {
     if (reset) {
+      tx.delete(attentiveSettings).run();
+      tx.delete(taxhoaHikes).run();
       tx.delete(taxhoaLetters).run();
       tx.delete(taxhoaSettings).run();
       tx.delete(bankStatementHistory).run();
@@ -71,13 +76,17 @@ export async function seedStudioDatabase(
       candidateId: candidate.id,
       idfcCandidateId: idfcCandidate.id,
     });
+    const { seeded: attentiveSeeded } = seedAttentiveDatabase(tx, {
+      reset: false,
+      candidateId: idfcCandidate.id,
+    });
 
     if (resetTransactions && !reset && !bankSeeded) {
       resetBankTransactionsOnly(tx);
-      return { taxhoaSeeded, invoiceSeeded, bankSeeded, transactionsReset: true };
+      return { taxhoaSeeded, invoiceSeeded, bankSeeded, attentiveSeeded, transactionsReset: true };
     }
 
-    return { taxhoaSeeded, invoiceSeeded, bankSeeded };
+    return { taxhoaSeeded, invoiceSeeded, bankSeeded, attentiveSeeded };
   });
 }
 
@@ -93,7 +102,7 @@ if (isDirectExecution) {
   seedStudioDatabase(getStudioDb(), { reset, resetTransactions, fetchFx: !skipFx })
     .then((res) => {
       console.log(
-        `Studio DB ready at data/studio.db (taxhoa=${res.taxhoaSeeded}, invoice=${res.invoiceSeeded}, bank=${res.bankSeeded}${res.transactionsReset ? ", transactionsReset=true" : ""}).`,
+        `Studio DB ready at data/studio.db (taxhoa=${res.taxhoaSeeded}, invoice=${res.invoiceSeeded}, bank=${res.bankSeeded}, attentive=${res.attentiveSeeded}${res.transactionsReset ? ", transactionsReset=true" : ""}).`,
       );
       process.exit(0);
     })
